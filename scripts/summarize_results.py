@@ -45,6 +45,7 @@ rows = {
     "Spec-VLA r=5": ["-", "-", "-", cell(json_success("results/specvla/relaxed_r5/libero_10_task*.json"))],
     "KERV as released": [cell(txt_success(f"results/kerv/{s}/logs/*/*.txt")) for s in SUITES],
     "KERV, forced Kalman off": [cell(txt_success(f"results/kerv_noKF/{s}/logs/*/*.txt")) for s in SUITES],
+    "**Ours: previous-action draft (exact)**": [cell(json_success(f"results/prevact_full/prev/{s}_t*.json")) for s in SUITES],
 }
 for k, v in rows.items():
     out.append(f"| {k} | " + " | ".join(v) + " |")
@@ -59,13 +60,16 @@ def hard(m):
         if m == "ar":
             s, tid = t.rsplit("_task", 1)
             k, n = txt_success(f"results/baseline_openvla/{s}/logs/*task{tid}-*.txt")
+        elif m.startswith("prev"):
+            k, n = json_success(f"results/prevact_full/{m}/{t.replace('_task', '_t')}.json")
         else:
             k, n = json_success(f"results/specvla/{m}/{t}.json")
         cells.append(f"{k}/{n}" if n else "-"); K += k; N += n
     return cells + [f"{K}/{N}"]
 
 
-for lab, m in [("OpenVLA", "ar"), ("exact", "spec"), ("r=3", "relaxed_r3"), ("r=5", "relaxed_r5"), ("r=9", "relaxed_r9")]:
+for lab, m in [("OpenVLA", "ar"), ("exact", "spec"), ("r=3", "relaxed_r3"), ("r=5", "relaxed_r5"), ("r=9", "relaxed_r9"),
+               ("ours exact", "prev"), ("ours r=3, p>=0.1 p_top", "prev_r3t01"), ("ours r=9, p>=0.01 p_top", "prev_r9t001")]:
     out.append(f"| {lab} | " + " | ".join(hard(m)) + " |")
 
 out += ["", "## Same-GPU latency (one A40, task 0 per suite, 3 episodes). `ar` = SpecVLA AR mode (slow, see note)", "", "```"]
@@ -76,5 +80,16 @@ for stat in ["mean", "median"]:
                               env={**os.environ, "STAT": stat}).stdout.rstrip())
 out += ["```", "", "Fair AR reference: stock OpenVLA HF generate = 7 LLM calls, ~283 ms/step on the same A40 "
         "(results/ar_timing). SpecVLA's AR mode makes 8 calls (~315 ms), so speedups above are vs a slow baseline.", ""]
+out += ["## Ours vs stock OpenVLA, same A40 per suite (task 0, 3 episodes; results/prevact)", "",
+        "| Suite | stock HF ms | ours ms | speedup | LLM calls/step (stock 7) |", "|---|---|---|---|---|"]
+for S in SUITES:
+    try:
+        d = {m: json.load(open(f"results/prevact/{S}_t0_{m}.json"))["episodes"] for m in ["hf", "prev"]}
+    except Exception:
+        continue
+    ms = {m: np.mean([np.mean(e["step_ms"][1:]) for e in d[m]]) for m in d}
+    c = np.mean([np.mean(e["llm_calls"]) for e in d["prev"]])
+    out.append(f"| {S} | {ms['hf']:.0f} | {ms['prev']:.0f} | {ms['hf'] / ms['prev']:.2f}x | {c:.2f} |")
+out.append("")
 open("results/SUMMARY.md", "w").write("\n".join(out))
 print("\n".join(out))
