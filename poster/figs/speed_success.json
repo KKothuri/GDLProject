@@ -1,0 +1,104 @@
+[
+ {
+  "method": "OpenVLA (stock)",
+  "speedup_mean": NaN,
+  "success_mean": 73.75,
+  "speedup": [
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "success": [
+   81.6,
+   85.6,
+   78.6,
+   49.2
+  ]
+ },
+ {
+  "method": "Spec-VLA exact",
+  "speedup_mean": NaN,
+  "success_mean": 75.14999999999999,
+  "speedup": [
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "success": [
+   83.8,
+   84.8,
+   76.6,
+   55.4
+  ]
+ },
+ {
+  "method": "Spec-VLA relaxed r=9",
+  "speedup_mean": NaN,
+  "success_mean": 72.5,
+  "speedup": [
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "success": [
+   84.0,
+   82.2,
+   76.0,
+   47.8
+  ]
+ },
+ {
+  "method": "KERV (as released)",
+  "speedup_mean": NaN,
+  "success_mean": 53.10000000000001,
+  "speedup": [
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "success": [
+   68.2,
+   55.6,
+   53.4,
+   35.2
+  ]
+ },
+ {
+  "method": "KERV, Kalman override off",
+  "speedup_mean": NaN,
+  "success_mean": 70.5,
+  "speedup": [
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "success": [
+   82.8,
+   85.8,
+   72.8,
+   40.6
+  ]
+ },
+ {
+  "method": "Ours: previous-action draft",
+  "speedup_mean": NaN,
+  "success_mean": 75.35,
+  "speedup": [
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "success": [
+   83.8,
+   85.2,
+   76.6,
+   55.8
+  ]
+ }
+]

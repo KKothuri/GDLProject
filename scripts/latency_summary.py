@@ -1,14 +1,14 @@
 """Median per-step model latency (ms) per method x suite from results/latency (see latency_bench.sbatch).
-First step of each episode is dropped (warmup). Speedup is vs ar on the same suite.
+First step of each episode is dropped (warmup). Speedup is vs hf (stock generate) if present, else ar, on the same suite. LAT_OUT env = results dir.
 STAT=mean env var switches median -> mean (mean matters for KERV: its forced Kalman steps skip the LLM every 4th action)."""
 import glob, json
 import os
 import numpy as np
 agg = np.mean if os.environ.get("STAT") == "mean" else np.median
 
-R = "results/latency"
+R = os.environ.get("LAT_OUT", "results/latency")
 SUITES = ["libero_spatial", "libero_object", "libero_goal", "libero_10"]
-METHODS = ["ar", "spec", "relaxed_r9", "kerv", "kerv_noKF"]
+METHODS = ["hf", "prev", "ar", "spec", "relaxed_r9", "kerv", "kerv_noKF"]
 
 
 def steps(method, suite):
@@ -26,7 +26,9 @@ def steps(method, suite):
 
 
 print("method       " + "".join(f"{s:>22}" for s in SUITES))
-ar = {s: agg(steps("ar", s)) if steps("ar", s) else np.nan for s in SUITES}
+REF = "hf" if glob.glob(f"{R}/hf/*.json") else "ar"  # speedup reference: stock HF generate when present
+ar = {s: agg(steps(REF, s)) if steps(REF, s) else np.nan for s in SUITES}
+print(f"speedup vs {REF}")
 for m in METHODS:
     row = ""
     for s in SUITES:

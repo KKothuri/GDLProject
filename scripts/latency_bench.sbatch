@@ -24,12 +24,17 @@ EPS=${EPS:-3}
 SUITES=(libero_spatial libero_object libero_goal libero_10)
 CKPTS=(spatial object goal 10)
 MAXSTEPS=(220 280 300 520)
-R=$PROJ/results/latency; mkdir -p $R
+R=$PROJ/${LAT_OUT:-results/latency}; mkdir -p $R
 K=$PROJ/third_party/KERV
-for S in 0 1 2 3; do
+for S in ${SUITE_IDS:-0 1 2 3}; do
   SUITE=${SUITES[$S]}
   BASE=$(python -c "from huggingface_hub import snapshot_download as s; print(s('openvla/openvla-7b-finetuned-libero-${CKPTS[$S]}', local_files_only=True))")
   DRAFT=$PROJ/checkpoints/specvla_drafters/$SUITE
+  for M in hf prev; do
+    echo "=== $SUITE $M $(date)"
+    (cd $R && PYTHONPATH=$PROJ/third_party/openvla python $PROJ/scripts/prevact_eval.py --mode $M --pretrained_checkpoint $BASE \
+      --task_suite_name $SUITE --task_id 0 --num_trials_per_task $EPS --out $R/$M/${SUITE}_task0.json)
+  done
   for MODE in ar spec relaxed; do
     TAG=$MODE; [ $MODE = relaxed ] && TAG=relaxed_r9
     echo "=== $SUITE $TAG $(date)"
