@@ -1,4 +1,5 @@
-"""Poster figures -> poster/figs/{speed_success,time_breakdown,token_repeat}.{pdf,png}. Run from the project root.
+"""Poster figures -> poster/figs/ (FIG_TARGET=report: one-column versions -> report/figs/).
+{speed_success,time_breakdown,token_repeat}.{pdf,png}. Run from the project root.
 Reads raw results (cluster only): results/latency2 (same-GPU timing of all methods incl. stock HF and ours, per suite),
 results/profile (phase times), success dirs (baseline_openvla, specvla, kerv, kerv_noKF, prevact_full/prev)."""
 import glob, json, os, re
@@ -9,11 +10,16 @@ import numpy as np
 
 SUITES = ["libero_spatial", "libero_object", "libero_goal", "libero_10"]
 LAT = os.environ.get("LAT_OUT", "results/latency2")
-OUT = "poster/figs"
+REPORT = os.environ.get("FIG_TARGET") == "report"  # FIG_TARGET=report -> report/figs, one-column sizes
+OUT = "report/figs" if REPORT else "poster/figs"
+os.makedirs(OUT, exist_ok=True)
+FS = 7 if REPORT else 12  # annotation font size
+def size(w, h):  # poster size -> one ICML column (3.25 in)
+    return (3.4, 3.4 * h / w) if REPORT else (w, h)
 # categorical slots in fixed order (dataviz reference palette, light mode)
 C = {"ours": "#2a78d6", "spec": "#eb6834", "r9": "#1baf7a", "kerv": "#eda100", "kerv_noKF": "#e87ba4", "hf": "#008300"}
 INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3de"
-plt.rcParams.update({"font.size": 13, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+plt.rcParams.update({"font.size": 7.5 if REPORT else 13, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False, "font.family": "DejaVu Sans"})
 
 
@@ -72,13 +78,16 @@ for key, lab, d, succ in methods:
 json.dump([{"method": r[1], "speedup_mean": r[2], "success_mean": r[3], "speedup": r[4], "success": r[5]} for r in rows],
           open(f"{OUT}/speed_success.json", "w"), indent=1, default=float)
 if have_lat:
-    fig, ax = plt.subplots(figsize=(7.5, 5.2))
+    fig, ax = plt.subplots(figsize=size(7.5, 5.6))
     ax.grid(color=GRID, lw=1); ax.set_axisbelow(True)
     for key, lab, x, y, _, _ in rows:
-        ax.scatter(x, y, s=140 if key == "ours" else 90, color=C[key], edgecolor="white", linewidth=2, zorder=3)
+        ax.scatter(x, y, s=(140 if key == "ours" else 90) * (0.35 if REPORT else 1), color=C[key], edgecolor="white", linewidth=1 if REPORT else 2, zorder=3)
         off, ha = {"ours": ((0, 12), "center"), "kerv_noKF": ((9, -16), "left")}.get(key, ((9, -4), "left"))
+        if REPORT and key == "spec":
+            off, ha = ((0, 12), "center")
+        off = tuple(o * (0.6 if REPORT else 1) for o in off)
         ax.annotate(lab, (x, y), xytext=off, textcoords="offset points", color=INK, ha=ha,
-                    fontsize=12, fontweight="bold" if key == "ours" else "normal")
+                    fontsize=FS, fontweight="bold" if key == "ours" else "normal")
     ax.axvline(1, color=MUTED, lw=1, ls=(0, (3, 3)))
     ax.set_xlabel("Speedup vs stock OpenVLA (same A40, higher is better)")
     ax.set_ylabel("LIBERO success, mean of 4 suites (%)")
@@ -102,19 +111,19 @@ for lab, mode in [("Spec-VLA exact", "spec"), ("Spec-VLA r=9", "relaxed_r9")]:
 if have_lat:
     bars.append(("Ours", fixed["vision"], fixed["prefill"], 0, tot["prev"] - vp))
 parts = [("Vision encoder", "#9ec5f4"), ("Prompt prefill", "#5598e7"), ("Drafter", "#eb6834"), ("Decode / verify", "#1c5cab")]
-fig, ax = plt.subplots(figsize=(8, 0.75 * len(bars) + 1.4))
+fig, ax = plt.subplots(figsize=size(8, 0.75 * len(bars) + 1.6))
 for i, b in enumerate(bars[::-1]):
     left = 0
     for (name, col), v in zip(parts, b[1:]):
         if v > 0:
             ax.barh(i, v, left=left, color=col, edgecolor="white", linewidth=2, height=0.62, label=name if i == 0 or name == "Drafter" else None)
             left += v
-    ax.text(left + 4, i, f"{left:.0f} ms", va="center", color=INK, fontsize=12)
+    ax.text(left + 4, i, f"{left:.0f} ms", va="center", color=INK, fontsize=FS)
 ax.set_yticks(range(len(bars))); ax.set_yticklabels([b[0] for b in bars[::-1]])
 ax.set_xlabel("ms per robot step (A40)"); ax.grid(axis="x", color=GRID); ax.set_axisbelow(True)
 h, l = ax.get_legend_handles_labels(); u = dict(zip(l, h))
 ax.legend([u[n] for n, _ in parts if n in u], [n for n, _ in parts if n in u], ncol=4, frameon=False,
-          loc="upper center", bbox_to_anchor=(0.5, 1.18), fontsize=11)
+          loc="upper center", bbox_to_anchor=(0.5, 1.2), fontsize=FS - 1 if REPORT else 11, handlelength=1 if REPORT else 2, columnspacing=0.8 if REPORT else 2)
 save(fig, "time_breakdown")
 
 # 3. how often each action token equals the previous step's token (OpenVLA's own actions, all 2000 episodes)
@@ -124,11 +133,11 @@ for f in glob.glob("results/prevact_full/prev/*.json"):
         T = np.array([t for t in e["tokens"] if t is not None])
         same += (T[1:] == T[:-1]).sum(0); n += len(T) - 1
 rate = 100 * same / n
-fig, ax = plt.subplots(figsize=(7, 4))
+fig, ax = plt.subplots(figsize=size(7, 3.6))
 names = ["x", "y", "z", "roll", "pitch", "yaw", "gripper"]
 ax.bar(names, rate, color=C["ours"], width=0.6, edgecolor="white")
 for i, r in enumerate(rate):
-    ax.text(i, r + 1.5, f"{r:.0f}%", ha="center", color=INK, fontsize=12)
+    ax.text(i, r + 1.5, f"{r:.0f}%", ha="center", color=INK, fontsize=FS)
 ax.set_ylim(0, 105); ax.set_ylabel("token same as previous step (%)"); ax.grid(axis="y", color=GRID); ax.set_axisbelow(True)
 save(fig, "token_repeat")
 print("repeat rate per dim", np.round(rate, 1), "steps", n)

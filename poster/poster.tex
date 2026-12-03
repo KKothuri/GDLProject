@@ -39,7 +39,9 @@
   \vskip1.2cm
   {\fontsize{90}{100}\selectfont\bfseries Reuse the Last Action: Training-Free Speculative Decoding for OpenVLA\par}
   \vskip1.0cm
-  {\Large AUTHOR NAMES \quad$\cdot$\quad Georgia Tech \quad$\cdot$\quad COURSE NAME, Fall 2026\par}
+  {\Large Karthik Kothuri, Nandini A Dutta, Sandeep J Philip \quad$\cdot$\quad Georgia Tech \quad$\cdot$\quad ECE 6257, Fall 2026\par}
+  \vskip0.8cm
+  {\large Robot actions change slowly, so we use the last action as the draft: OpenVLA runs \textbf{1.35$\times$ faster} with the same success, no training and no extra model.\par}
 \end{beamercolorbox}
 \vskip1.5cm
 
@@ -53,7 +55,7 @@ OpenVLA-7B controls a robot arm. For each step it reads one camera image and the
 7 action tokens (x, y, z, roll, pitch, yaw, gripper). Each token is one of 256 bins, and each token costs one
 call of the 7B language model.
 \begin{itemize}
-  \item One step takes about \textbf{287 ms} on an A40 GPU, so the robot acts at only about 3.5 Hz.
+  \item One step takes about \textbf{283 ms} on an A40 GPU, so the robot acts at only about 3.5 Hz.
   \item Speculative decoding (Spec-VLA, KERV) adds a small \emph{drafter} model that guesses tokens. OpenVLA then
         checks many guesses in one call.
   \item Their papers report 1.1--1.4$\times$ on RTX 4090 GPUs. We asked: does this hold on our hardware, against a fair baseline?
@@ -68,7 +70,7 @@ call of the 7B language model.
   \item \textbf{KERV:} its released code replaces OpenVLA's action with a Kalman-filter prediction on every 4th step.
         This gives its speed and costs 14--25 points of success. With that override off, it behaves like Spec-VLA.
   \item \textbf{Fair baseline:} Spec-VLA's own ``autoregressive'' mode makes 8 model calls for 7 tokens (316 ms).
-        Stock Hugging Face \texttt{generate} makes 7 (287 ms). We report all speedups against stock \texttt{generate}.
+        Stock Hugging Face \texttt{generate} makes 7 (283 ms). We report all speedups against stock \texttt{generate}.
 \end{itemize}
 \end{block}
 
@@ -143,7 +145,7 @@ Our method is the fastest and keeps the success of exact decoding. Relaxed accep
 speed with success.
 \end{block}
 
-\begin{block}{What we learned}
+\begin{block}{Conclusions}
 \begin{itemize}
   \item \textbf{The baseline matters.} Against a fair autoregressive baseline, Spec-VLA's speedups on an A40 shrink
         to 0.9--1.1$\times$.

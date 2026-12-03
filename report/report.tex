@@ -1,0 +1,265 @@
+\documentclass{article}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage[accepted]{icml2021}
+\input{../poster/numbers.tex}
+% numbers for the uncertainty-adaptive runs (filled from results/specvla/adaptive_*)
+\input{adaptive_numbers.tex}
+
+\makeatletter
+\renewcommand{\ICML@appearing}{\textit{ECE 6257 Final Project, Georgia Institute of Technology, Fall 2026.}}
+\gdef\icmlcorrespondingauthor@text{Karthik Kothuri, Nandini A Dutta, Sandeep J Philip}
+\makeatother
+
+\icmltitlerunning{Reuse the Last Action}
+
+\begin{document}
+\twocolumn[
+\icmltitle{Reuse the Last Action:\\Training-Free Speculative Decoding for OpenVLA}
+\begin{icmlauthorlist}
+\icmlauthor{Karthik Kothuri}{gt}
+\icmlauthor{Nandini A Dutta}{gt}
+\icmlauthor{Sandeep J Philip}{gt}
+\end{icmlauthorlist}
+\icmlaffiliation{gt}{Georgia Institute of Technology, Atlanta, GA, USA}
+\icmlkeywords{vision-language-action models, speculative decoding, robot learning, inference latency, OpenVLA, LIBERO}
+\vskip 0.3in
+]
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Vision-language-action (VLA) models such as OpenVLA produce a robot action as 7 tokens, one 7B-parameter
+language-model call per token, which limits control to about 3.5\,Hz on an A40 GPU. Recent work speeds this up with
+speculative decoding: a trained draft model guesses tokens and the VLA checks them in parallel, often with a
+``relaxed'' rule that accepts guesses that are close in bin index. We reproduce OpenVLA, Spec-VLA and KERV on all
+four LIBERO suites on one GPU type and find that (i) against stock autoregressive decoding, Spec-VLA's exact mode
+is \emph{slower} (0.92$\times$) and its relaxed mode gives only 1.09$\times$, and (ii) KERV's speed comes mainly from
+replacing every fourth action with a Kalman-filter prediction, which costs 21 points of success. We then
+propose a drafter-free method: use the previous step's action tokens as the draft and verify them exactly. It
+needs no training and no extra memory, keeps the success rate of exact decoding (75.3\% vs.\ 75.1\%), and is
+1.35$\times$ faster than stock OpenVLA on average, the fastest of all methods in every suite. Finally, we test
+the uncertainty-adaptive relaxed acceptance rule we originally proposed and explain why it cannot recover much speed.
+\end{abstract}
+
+\textbf{Index Terms:} vision-language-action models, speculative decoding, inference latency, robot manipulation,
+OpenVLA, LIBERO.
+
+\section{Introduction}
+VLA models put a robot policy on top of a pretrained vision-language model. OpenVLA~\cite{kim2024openvla}, like
+RT-2~\cite{brohan2023rt2}, discretizes each of the 7 action dimensions (end-effector $x,y,z$, roll, pitch, yaw,
+gripper) into 256 bins and emits them as 7 tokens of a 7B Llama-2 language model. Each token costs one full
+forward pass, so one control step takes about 283\,ms on an NVIDIA A40. Slow control makes robots less reactive
+and limits where such models can be deployed.
+
+Speculative decoding~\cite{leviathan2023fast,chen2023accelerating} is a standard fix for language models: a cheap
+draft proposes several tokens, and the large model checks all of them in one forward pass, keeping the longest
+prefix that matches its own greedy choice. The output is unchanged, so this is \emph{exact}. Spec-VLA~\cite{wang2025specvla}
+brings EAGLE-2 style drafting~\cite{li2024eagle2} to OpenVLA and adds \emph{relaxed acceptance}: a draft token is
+accepted if its bin index is within $r$ of the verifier's choice. KERV~\cite{zheng2026kerv} adds kinematic
+thresholds and a Kalman filter. Both report 1.1--1.4$\times$ speedups on RTX 4090 GPUs.
+
+Our project began with a plan to improve the acceptance rule: make the tolerance $r$ depend on the model's
+uncertainty, so that the rule relaxes only where the model itself is unsure. While reproducing the baselines we
+found that the speed picture depends heavily on the reference used, that drafter overhead cancels most of the
+gain, and that a much simpler draft source exists. Our contributions are:
+\begin{itemize}\setlength\itemsep{0pt}
+\item A same-GPU reproduction of OpenVLA, Spec-VLA (exact and relaxed) and KERV on all 4 LIBERO suites
+  (2{,}000 episodes per method), with a latency breakdown per phase.
+\item Two corrections to the reported picture: Spec-VLA's autoregressive reference makes 8 model calls for 7 tokens,
+  and KERV's released code overrides OpenVLA's action with a Kalman prediction every 4th step.
+\item A training-free, drafter-free exact method, \emph{previous-action drafting}, that is the fastest of all
+  tested methods (1.20--1.56$\times$) with no loss of success.
+\item A closed-loop test and error analysis of relaxed and uncertainty-adaptive acceptance.
+\end{itemize}
+
+\section{Background and Related Work}
+\textbf{Speculative decoding.} Given a prefix, a draft $d_1,\dots,d_k$ is fed to the target model in one pass.
+With greedy decoding the target keeps $d_1..d_L$ where $L$ is the first index with $d_{L+1}\neq \arg\max p(\cdot\mid
+\text{prefix},d_{1..L})$, and appends its own token at position $L{+}1$ (the ``bonus'' token). Every pass yields at
+least one token, so the method is never worse in calls, but each pass and each draft cost time.
+Drafts can come from a small model (EAGLE~\cite{li2024eagle2}), from the model itself
+(lookahead decoding~\cite{fu2024lookahead}), or from text lookup without any model
+(prompt lookup~\cite{saxena2023pld}, REST~\cite{he2024rest}). Our method belongs to the last group.
+
+\textbf{Speculative decoding for VLAs.} Spec-VLA~\cite{wang2025specvla} trains an EAGLE drafter per LIBERO suite and
+introduces relaxed acceptance. KERV~\cite{zheng2026kerv} uses kinematic signals to set thresholds and a Kalman filter
+to predict actions. HeiSD~\cite{zheng2026heisd} retrieves drafts from training trajectories and is lossy. VSpark~\cite{yoo2026vspark}
+trains a drafter and reuses rejected drafts within one step. Other lines change the action head, e.g.\ parallel
+decoding with action chunks (OpenVLA-OFT~\cite{kim2025oft}), compressed tokens (FAST~\cite{pertsch2025fast}) or flow
+matching ($\pi_0$~\cite{black2024pi0}); these need retraining. To our knowledge, no prior work uses the policy's
+own previous action as an exactly verified draft.
+
+\section{Method}
+\subsection{Evaluation protocol}
+We use the four LIBERO~\cite{liu2023libero} suites (spatial, object, goal, long/\texttt{libero\_10}), 10 tasks each,
+50 episodes per task, with the suite-specific fine-tuned OpenVLA checkpoints and the released Spec-VLA drafters.
+Success is measured on the full 500 episodes per suite. All runs use bf16 on NVIDIA A40 GPUs.
+For latency, one job per suite runs \emph{every} method on the same GPU, closed loop, on task 0 for 5 episodes, and we
+report the mean model time per control step. The reference is stock Hugging Face \texttt{generate}, which makes 7
+language-model calls per step.
+
+\subsection{Previous-action drafting}
+Robot actions change slowly, so consecutive actions often fall in the same bin. Across all 417k control steps of our
+2{,}000 OpenVLA episodes, the token at step $t$ equals the token at step $t{-}1$ for 44--61\% of the arm dimensions
+and 95\% of the gripper dimension (Fig.~\ref{fig:repeat}). We use this directly.
+
+Let $a_{t-1}=(a_{t-1}^1,\dots,a_{t-1}^7)$ be the previous step's tokens. At step $t$:
+\begin{enumerate}\setlength\itemsep{0pt}
+\item Run the image and instruction through OpenVLA (vision encoder + prefill). The last logits give $a_t^1$.
+\item Given decided tokens $a_t^{1..k}$, feed $[a_t^k, a_{t-1}^{k+1},\dots,a_{t-1}^{7}]$ in one call using the KV cache.
+\item Keep the longest prefix of the draft that equals the model's argmax, then add the model's own next token.
+  Crop the KV cache to the decided tokens.
+\item Repeat steps 2--3 until 7 tokens are decided; store $a_t$ for the next step.
+\end{enumerate}
+Each verify pass yields at least one token, so the worst case is the stock 7 calls (plus a slightly longer input).
+When the action repeats in full, one prefill and one verify pass are enough. The draft is \emph{re-aligned} after a
+rejection: the remaining previous tokens are still the best guess for the remaining dimensions. The method replaces
+only \texttt{model.generate}; the prompt, de-tokenization and unnormalization are stock OpenVLA. It is about 40 lines of
+code, needs no training, and adds no GPU memory.
+
+\textbf{Exactness.} With greedy acceptance the actions equal those of stock decoding in exact arithmetic. In bf16, a
+multi-token pass can flip near-ties. On 176 checked steps, 14 differed from stock \texttt{generate}; all 14 had a stock
+top-1/top-2 logit gap $\le 0.625$ and 5 were exact ties. Our loop with the draft turned off matched stock on 300/300
+steps, which rules out an implementation error. Any bf16 speculative decoder shares this caveat.
+
+\subsection{Uncertainty-adaptive relaxed acceptance}
+Relaxed acceptance with a fixed radius $r$ accepts draft $d$ at a position where the verifier's distribution is $p$ if
+$|d-\arg\max p|\le r$. Our original idea was to make the rule depend on the verifier's uncertainty: relax only where
+OpenVLA is unsure,
+\begin{equation}
+\text{accept } d \iff |d-\hat a| \le r_{\max}\cdot\mathbb{1}\!\left[\max p < c\right],
+\label{eq:adaptive}
+\end{equation}
+with $\hat a=\arg\max p$. When the model is confident, a nearby bin is likely a real error; when it is unsure, nearby
+bins are nearly as good. We apply Eq.~\ref{eq:adaptive} to the Spec-VLA drafter ($r_{\max}=9$, $c\in\{0.7,0.9\}$) and a
+probability-ratio variant to our draft (accept if $|d-\hat a|\le r$ and $p(d)\ge\tau\,p(\hat a)$).
+
+\section{Results and Discussion}
+\subsection{Reproduction and a fair baseline}
+Our OpenVLA success rates (81.6/85.6/78.6/49.2 on spatial/object/goal/long) are within 1--4.5 points of the paper.
+Spec-VLA's mean acceptance length matches its paper (2.75 vs.\ 2.94 on goal, 2.31 vs.\ 2.38 on object at $r{=}9$), so
+the drafter works as published. Its speedups do not reproduce, for two reasons.
+First, Spec-VLA's ``autoregressive'' mode makes 8 language-model calls for 7 tokens (316\,ms per step), while stock
+\texttt{generate} makes 7 (283\,ms); all our speedups use the stock reference. Second, the drafter is expensive
+(Fig.~\ref{fig:time}): about 92\,ms per step (vision 20\,ms + prefill 72\,ms) is fixed, each decode pass costs about
+31\,ms, and the drafter adds 37--50\,ms per step, which cancels most of the passes it saves.
+For KERV, the released code replaces OpenVLA's output with the Kalman prediction on every 4th step, skipping the
+model entirely. With that override disabled, KERV's speed and success are close to Spec-VLA's.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/time_breakdown.pdf}
+\caption{Model time per control step on one A40, split by phase (mean over task 0 of the 4 suites). The vision
+encoder and prefill are fixed costs. Spec-VLA's drafter time offsets most of its saved verify passes.}
+\label{fig:time}
+\end{figure}
+
+\subsection{Main results}
+Table~\ref{tab:main} compares all methods. Previous-action drafting reduces language-model calls from 7 to 3.6--5.3
+per step and is the fastest method in every suite, 1.35$\times$ on average and 1.56$\times$ on the long tasks, where
+the robot moves smoothly for longer. Its success rate equals that of Spec-VLA exact (75.3 vs.\ 75.1 mean), as expected
+for exact methods. Relaxed Spec-VLA is slower than ours and 2.6 points below exact decoding in mean success; KERV as released is
+1.22$\times$ but loses 21 points. Fig.~\ref{fig:pareto} shows that ours is the only method that improves speed without
+moving down in success. The success of our exact runs is 1.5 points above our stock OpenVLA run; this comes from
+episode noise and the different eval harness, not from the method.
+
+\begin{table}[t]
+\caption{Speedup over stock OpenVLA \texttt{generate} on the same A40 (task 0 per suite, 5 episodes) and success rate
+over 500 episodes per suite. S/O/G/L = spatial/object/goal/long.}
+\label{tab:main}
+\centering\footnotesize\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Speedup} & \multicolumn{2}{c}{Success (\%)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & mean & S/O/G/L & mean & L \\
+\midrule
+OpenVLA (stock) & 1.00 & -- & \SRStockMean & \SRStockLong \\
+Spec-VLA exact & \SPSpecExactMean & \SPSpecExactSpatial/\SPSpecExactObject/\SPSpecExactGoal/\SPSpecExactLong & \SRSpecExactMean & \SRSpecExactLong \\
+Spec-VLA $r{=}9$ & \SPSpecRnineMean & \SPSpecRnineSpatial/\SPSpecRnineObject/\SPSpecRnineGoal/\SPSpecRnineLong & \SRSpecRnineMean & \SRSpecRnineLong \\
+KERV (released) & \SPKervMean & \SPKervSpatial/\SPKervObject/\SPKervGoal/\SPKervLong & \SRKervMean & \SRKervLong \\
+KERV, no Kalman & \SPKervNoKFMean & \SPKervNoKFSpatial/\SPKervNoKFObject/\SPKervNoKFGoal/\SPKervNoKFLong & \SRKervNoKFMean & \SRKervNoKFLong \\
+\midrule
+\textbf{Ours} & \textbf{\SPOursMean} & \textbf{\SPOursSpatial/\SPOursObject/\SPOursGoal/\SPOursLong} & \textbf{\SROursMean} & \textbf{\SROursLong} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/speed_success.pdf}
+\caption{Mean speedup over stock OpenVLA vs.\ mean LIBERO success. Lossy methods (relaxed, Kalman override) buy speed
+with success; previous-action drafting is faster without a success cost.}
+\label{fig:pareto}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{figs/token_repeat.pdf}
+\caption{Share of OpenVLA action tokens equal to the previous step's token, per dimension (417k steps, all suites).}
+\label{fig:repeat}
+\end{figure}
+
+\subsection{Why relaxed and adaptive acceptance do not pay}
+Table~\ref{tab:hard} reports the 5 tasks with the largest exact vs.\ $r{=}9$ success gap. Success falls steadily
+as $r$ grows (178$\to$127 of 250 for Spec-VLA). Our logs explain this: 44--63\% of tokens accepted at $r{=}9$ differ from
+OpenVLA's choice, by 5 bins on average, and 85\% of those have probability $<10^{-3}$ under OpenVLA, whose own choice has
+median probability 0.95. Relaxed acceptance mostly overrides a \emph{confident} model.
+
+This also explains why the uncertainty-adaptive rule (Eq.~\ref{eq:adaptive}) cannot recover much speed. Of the
+164k tokens that $r{=}9$ accepts only because of relaxation, just 22\% occur where $\max p<0.7$ and 39\% where
+$\max p<0.9$. The rule removes exactly the accepts that harm success, but those are also most of the accepts that give
+speed. \AdaptResultSentence{} With our own draft, the probability-ratio rule cut calls only from 4.46 to 4.02--4.29
+per step and did not raise success (Table~\ref{tab:hard}). We also checked whether simple signals (gripper contact,
+model confidence, accumulated drift from the exact trajectory) separate failed from successful episodes; none did,
+so we found no per-token warning sign that a smarter rule could use.
+
+\begin{table}[t]
+\caption{Successes out of 250 on the 5 hardest tasks (object 0/1, goal 9, long 0/9) and language-model calls per
+step. These tasks were chosen by the exact vs.\ $r{=}9$ gap, which flatters Spec-VLA exact.}
+\label{tab:hard}
+\centering\footnotesize
+\begin{tabular}{lcc}
+\toprule
+Method & Success /250 & Calls/step \\
+\midrule
+OpenVLA (stock) & 160 & 7.00 \\
+Spec-VLA exact & 178 & -- \\
+Spec-VLA $r{=}3/5/9$ & 166/145/127 & -- \\
+Spec-VLA adaptive $c{=}0.7$ & \AdaptSuccA{} & -- \\
+Spec-VLA adaptive $c{=}0.9$ & \AdaptSuccB{} & -- \\
+Ours exact & 170 & 4.46 \\
+Ours $r{=}3$, $\tau{=}0.1$ & 163 & 4.29 \\
+Ours $r{=}9$, $\tau{=}0.01$ & 164 & 4.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusions}
+On an A40, the fixed cost of vision and prefill (92 of 283\,ms) and the cost of a learned drafter leave little room
+for speculative decoding of OpenVLA, and much of the speed reported for prior methods comes from a slow reference or
+from skipping the model. Robot actions are smooth enough that the previous action is a strong free draft: exact
+verification of it gives 1.35$\times$ with no loss of success, no training and no extra memory, more than any trained
+drafter we tested. Relaxing acceptance, even only where the model is unsure, trades success for little speed.
+
+\textbf{Limitations.} We used one GPU type (A40), while prior papers used RTX 4090s, so absolute speedups are not
+directly comparable. Latency was measured on task 0 of each suite (5 episodes, about 600--2{,}300 steps per method).
+The gain depends on how smooth the task is (1.20$\times$ on goal, 1.56$\times$ on long). The bf16 near-tie caveat means
+``exact'' holds up to numerical noise. We did not combine our draft with a trained drafter or with action chunking,
+which is a natural next step.
+
+\textbf{Code.} \url{https://github.com/KKothuri/GDLProject}
+
+\section*{Team Member Contributions}
+\textbf{TODO (team to confirm):} who led each of the following. (1) Environment setup, LIBERO + OpenVLA baseline
+reproduction. (2) Spec-VLA and KERV reproduction and the fair-baseline / Kalman-override findings. (3) Latency
+profiling and the same-GPU benchmark. (4) Error analysis of relaxed acceptance and the adaptive rule.
+(5) Previous-action drafting: design, implementation, full runs. (6) Poster and report.
+
+\bibliography{refs}
+\bibliographystyle{icml2021}
+\end{document}

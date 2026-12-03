@@ -5,6 +5,8 @@ one of three modes, all through the same SpecVLA wrapper so the timing harness i
   ar       plain autoregressive decoding (the speedup reference)
   spec     speculative decoding, exact acceptance (accept_threshold=0)
   relaxed  speculative decoding, accept if |draft_bin - verifier_bin| <= accept_threshold
+  adaptive uncertainty-adaptive: accept within +-relax_threshold bins only where the verifier is unsure
+           (max prob < adapt_conf); exact match elsewhere (wraps evaluate_posterior, see install_adaptive)
 
 Writes <out_dir>/<suite>_task<id>.json: per-episode success, per-step model latency (ms), and per-step
 list of accept lengths (one entry per verify pass; only with --log_accept True).
@@ -121,6 +123,26 @@ def install_detail_logger(detail, r):
     ms.evaluate_posterior = ev
 
 
+def install_adaptive(r, conf):
+    """Replace SpecVLA's greedy evaluate_posterior: per tree position, radius r if verifier p_top < conf, else 0."""
+    import openvla.prismatic.extern.hf.modeling_speculation as ms
+    _ev = ms.evaluate_posterior
+    def ev(logits, candidates, logits_processor, accept_threshold=None):
+        if logits_processor is not None:
+            return _ev(logits, candidates, logits_processor, accept_threshold)
+        lg = logits[:, :-1].float()
+        am = lg.argmax(-1)
+        p_top = torch.softmax(lg, -1).amax(-1)
+        cand = candidates[:, 1:].to(logits.device)
+        radius = torch.where(p_top < conf, r, 0)
+        mask = ((cand - am).abs() <= radius).int()
+        acc = torch.cumprod(mask, dim=1).sum(dim=1)
+        L = acc.max()
+        best = torch.argmax(acc).to(torch.long) if L > 0 else torch.tensor(0, dtype=torch.long, device=candidates.device)
+        return best, L, logits[best, L]
+    ms.evaluate_posterior = ev
+
+
 def gripper_contact(env):
     """True if any gripper geom touches anything (robosuite check_contact); None if unavailable."""
     try:
@@ -143,7 +165,8 @@ class GenerateConfig:
     parallel_draft: bool = False
     accept_threshold: Optional[int] = None
 
-    mode: str = "relaxed"                    # ar | spec | relaxed
+    mode: str = "relaxed"                    # ar | spec | relaxed | adaptive
+    adapt_conf: float = 0.7                  # adaptive mode: relax only where verifier p_top < adapt_conf
     relax_threshold: int = 9                 # used in relaxed mode (paper's default r=9)
     task_suite_name: str = "libero_goal"
     task_id: int = 0
@@ -159,8 +182,11 @@ class GenerateConfig:
 
 @draccus.wrap()
 def main(cfg: GenerateConfig) -> None:
-    assert cfg.mode in ("ar", "spec", "relaxed")
-    cfg.accept_threshold = {"ar": None, "spec": 0, "relaxed": cfg.relax_threshold}[cfg.mode]
+    assert cfg.mode in ("ar", "spec", "relaxed", "adaptive")
+    cfg.accept_threshold = {"ar": None, "spec": 0, "relaxed": cfg.relax_threshold,
+                            "adaptive": cfg.relax_threshold}[cfg.mode]
+    if cfg.mode == "adaptive":  # installed first so log_accept / log_detail wrap it
+        install_adaptive(cfg.relax_threshold, cfg.adapt_conf)
     generate_mode = "AR" if cfg.mode == "ar" else "speculative"
     set_seed_everywhere(cfg.seed)
     accept_log = []
