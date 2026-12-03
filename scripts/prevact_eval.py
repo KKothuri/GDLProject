@@ -37,6 +37,7 @@ class Cfg:
     check: bool = False
     relax_r: int = 0          # >0: also accept a draft token within relax_r bins of the verifier's choice ...
     relax_tau: float = 0.0    # ... if p(draft) >= relax_tau * p(verifier's choice). r=0 -> exact.
+    relax_conf: float = 1.01  # ... and only where the verifier is unsure: p(verifier's choice) < relax_conf (uncertainty-adaptive)
     out: str = "results/prevact/out.json"
     seed: int = 7
 
@@ -51,7 +52,7 @@ def crop(pkv, n):
     return pkv
 
 
-def make_generate(model, state, calls, r=0, tau=0.0):
+def make_generate(model, state, calls, r=0, tau=0.0, conf=1.01):
     """Replacement for model.generate used by predict_action (greedy, batch 1)."""
     stock = model.generate
 
@@ -75,7 +76,8 @@ def make_generate(model, state, calls, r=0, tau=0.0):
                 pr = lg[:len(d)].float().softmax(-1)
                 dt = torch.tensor(list(d), device=lg.device)
                 ar = torch.arange(len(d), device=lg.device)
-                ok = ((dt - pr.argmax(-1)).abs() <= r) & (pr[ar, dt] >= tau * pr.max(-1).values)
+                pt = pr.max(-1).values
+                ok = ((dt - pr.argmax(-1)).abs() <= r) & (pr[ar, dt] >= tau * pt) & (pt < conf)
                 ok = ok.tolist()
             else:
                 ok = [False] * len(d)
@@ -120,7 +122,7 @@ def main(cfg: Cfg):
     state = {"check": cfg.check, "mism": 0, "n": 0}
     state["use_draft"] = cfg.mode == "prev"
     if cfg.mode in ("prev", "mine"):  # mine = our decode loop with no draft (plain AR), to separate numerics from drafting
-        model.generate = make_generate(model, state, calls, cfg.relax_r, cfg.relax_tau)
+        model.generate = make_generate(model, state, calls, cfg.relax_r, cfg.relax_tau, cfg.relax_conf)
     else:
         model.language_model.register_forward_hook(lambda *_: calls.__setitem__("n", calls["n"] + 1))
     suite = benchmark.get_benchmark_dict()[cfg.task_suite_name]()

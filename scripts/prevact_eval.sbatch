@@ -1,7 +1,7 @@
 #!/bin/bash
 # Full success run of the previous-action draft (scripts/prevact_eval.py, MODE=prev by default) on all 40 LIBERO tasks.
 # Array index = suite*10 + task; 50 trials each. Output: results/prevact_full/<mode>/<suite>_t<task>.json.
-# Submit from project root:  sbatch --array=0-39%4 scripts/prevact_eval.sbatch   (relaxed: TAG=_r3t01 EXTRA_ARGS="--relax_r 3 --relax_tau 0.1")
+# Submit from project root:  sbatch --array=0-39%4 scripts/prevact_eval.sbatch   (relaxed: TAG=_r3t01 EXTRA_ARGS="--relax_r 3 --relax_tau 0.1"; adaptive: TAG=_r9c07 EXTRA_ARGS="--relax_r 9 --relax_conf 0.7")
 #SBATCH --job-name=prevfull
 #SBATCH --partition=kira-lab
 #SBATCH --account=kira-lab
