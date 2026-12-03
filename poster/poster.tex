@@ -60,7 +60,7 @@ call of the 7B language model.
 \end{itemize}
 \end{block}
 
-\begin{block}{Baselines we reproduced (LIBERO, 4 suites, 500 episodes each)}
+\begin{block}{Baselines we reproduced}
 \begin{itemize}
   \item \textbf{OpenVLA:} within 1--4.5 points of the paper's success rates.
   \item \textbf{Spec-VLA} (exact and relaxed acceptance): acceptance length matches the paper
@@ -73,7 +73,7 @@ call of the 7B language model.
 \end{block}
 
 \begin{block}{Where the time goes}
-\centering\includegraphics[width=0.97\linewidth]{figs/time_breakdown.pdf}
+\centering\includegraphics[width=0.97\linewidth]{figs/time_breakdown.pdf}\par
 \raggedright
 About 92 ms per step (vision encoder + prompt prefill) is fixed, and no decoding trick can remove it.
 Spec-VLA's drafter adds 37--50 ms, which cancels most of what its guesses save.
@@ -86,7 +86,7 @@ Spec-VLA's drafter adds 37--50 ms, which cancels most of what its guesses save.
 \begin{column}{0.30\paperwidth}
 
 \begin{block}{Key observation: robot actions change slowly}
-\centering\includegraphics[width=0.85\linewidth]{figs/token_repeat.pdf}
+\centering\includegraphics[width=0.85\linewidth]{figs/token_repeat.pdf}\par
 \raggedright
 Share of OpenVLA's action tokens that are \emph{exactly equal} to the token at the previous step
 (417k steps, all 4 suites). The gripper token repeats 95\% of the time, the others about half the time.
@@ -110,7 +110,7 @@ Share of OpenVLA's action tokens that are \emph{exactly equal} to the token at t
 
 \begin{block}{Results (same A40 for all methods in a suite)}
 \centering
-\renewcommand{\arraystretch}{1.25}
+\renewcommand{\arraystretch}{1.25}\small
 \begin{tabular}{l c c c c}
 \toprule
  & \multicolumn{2}{c}{\textbf{Speedup vs stock}} & \multicolumn{2}{c}{\textbf{Success (\%)}} \\
@@ -137,7 +137,7 @@ eval-script and episode noise.}
 \begin{column}{0.30\paperwidth}
 
 \begin{block}{Speed vs success}
-\centering\includegraphics[width=0.95\linewidth]{figs/speed_success.pdf}
+\centering\includegraphics[width=0.95\linewidth]{figs/speed_success.pdf}\par
 \raggedright
 Our method is the fastest and keeps the success of exact decoding. Relaxed acceptance and the Kalman override buy
 speed with success.

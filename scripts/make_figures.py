@@ -76,13 +76,13 @@ if have_lat:
     ax.grid(color=GRID, lw=1); ax.set_axisbelow(True)
     for key, lab, x, y, _, _ in rows:
         ax.scatter(x, y, s=140 if key == "ours" else 90, color=C[key], edgecolor="white", linewidth=2, zorder=3)
-        off, ha = {"ours": ((0, -24), "center"), "kerv_noKF": ((9, 6), "left")}.get(key, ((9, -4), "left"))
+        off, ha = {"ours": ((0, 12), "center"), "kerv_noKF": ((9, -16), "left")}.get(key, ((9, -4), "left"))
         ax.annotate(lab, (x, y), xytext=off, textcoords="offset points", color=INK, ha=ha,
                     fontsize=12, fontweight="bold" if key == "ours" else "normal")
     ax.axvline(1, color=MUTED, lw=1, ls=(0, (3, 3)))
     ax.set_xlabel("Speedup vs stock OpenVLA (same A40, higher is better)")
     ax.set_ylabel("LIBERO success, mean of 4 suites (%)")
-    ax.set_xlim(0.8, max(r[2] for r in rows) + 0.35)
+    ax.set_xlim(0.8, max(r[2] for r in rows) + 0.35); ax.set_ylim(50, 78)
     save(fig, "speed_success")
 
 # 2. where the time goes (ms per step, mean over suites)
