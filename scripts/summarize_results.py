@@ -72,12 +72,13 @@ for lab, m in [("OpenVLA", "ar"), ("exact", "spec"), ("r=3", "relaxed_r3"), ("r=
                ("ours exact", "prev"), ("ours r=3, p>=0.1 p_top", "prev_r3t01"), ("ours r=9, p>=0.01 p_top", "prev_r9t001")]:
     out.append(f"| {lab} | " + " | ".join(hard(m)) + " |")
 
-out += ["", "## Same-GPU latency (one A40, task 0 per suite, 3 episodes). `ar` = SpecVLA AR mode (slow, see note)", "", "```"]
+out += ["", "## Same-GPU latency, all methods (one job + one A40 per suite, task 0, 5 episodes; results/latency2). "
+        "Speedup vs `hf` = stock OpenVLA generate. `ar` = SpecVLA AR mode (8 calls for 7 tokens)", "", "```"]
 import subprocess, os
 for stat in ["mean", "median"]:
     out.append(f"[{stat}]")
     out.append(subprocess.run(["python", "scripts/latency_summary.py"], capture_output=True, text=True,
-                              env={**os.environ, "STAT": stat}).stdout.rstrip())
+                              env={**os.environ, "STAT": stat, "LAT_OUT": "results/latency2"}).stdout.rstrip())
 out += ["```", "", "Fair AR reference: stock OpenVLA HF generate = 7 LLM calls, ~283 ms/step on the same A40 "
         "(results/ar_timing). SpecVLA's AR mode makes 8 calls (~315 ms), so speedups above are vs a slow baseline.", ""]
 out += ["## Ours vs stock OpenVLA, same A40 per suite (task 0, 3 episodes; results/prevact)", "",

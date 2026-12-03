@@ -16,6 +16,8 @@ results/*
 !results/profile/
 !results/ar_timing/
 !results/prevact/
+!results/latency2/
+results/latency2/**/rollouts/
 results/latency/**/rollouts/
 results/latency/**/*.mp4
 results/**/*.mp4

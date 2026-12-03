@@ -77,6 +77,7 @@ call of the 7B language model.
 \raggedright
 About 92 ms per step (vision encoder + prompt prefill) is fixed, and no decoding trick can remove it.
 Spec-VLA's drafter adds 37--50 ms, which cancels most of what its guesses save.
+{\small (Mean over task 0 of the 4 suites. Spec-VLA rows come from a separate profiling run with per-phase GPU syncs.)}
 \end{block}
 
 \end{column}
