@@ -1,13 +1,13 @@
 [
  {
   "method": "OpenVLA (stock)",
-  "speedup_mean": NaN,
+  "speedup_mean": 1.0,
   "success_mean": 73.75,
   "speedup": [
-   NaN,
-   NaN,
-   NaN,
-   NaN
+   1.0,
+   1.0,
+   1.0,
+   1.0
   ],
   "success": [
    81.6,
@@ -18,13 +18,13 @@
  },
  {
   "method": "Spec-VLA exact",
-  "speedup_mean": NaN,
+  "speedup_mean": 0.9175490553541943,
   "success_mean": 75.14999999999999,
   "speedup": [
-   NaN,
-   NaN,
-   NaN,
-   NaN
+   0.9041494187009202,
+   0.968449508152731,
+   0.8624884553272142,
+   0.935108839235912
   ],
   "success": [
    83.8,
@@ -35,13 +35,13 @@
  },
  {
   "method": "Spec-VLA relaxed r=9",
-  "speedup_mean": NaN,
+  "speedup_mean": 1.0944849629897693,
   "success_mean": 72.5,
   "speedup": [
-   NaN,
-   NaN,
-   NaN,
-   NaN
+   1.0643924559595177,
+   1.1245188829888804,
+   1.0473886694793022,
+   1.1416398435313768
   ],
   "success": [
    84.0,
@@ -52,13 +52,13 @@
  },
  {
   "method": "KERV (as released)",
-  "speedup_mean": NaN,
+  "speedup_mean": 1.2188845332088838,
   "success_mean": 53.10000000000001,
   "speedup": [
-   NaN,
-   NaN,
-   NaN,
-   NaN
+   1.2036819161555254,
+   1.2560635105309725,
+   1.1730795175807889,
+   1.2427131885682483
   ],
   "success": [
    68.2,
@@ -69,13 +69,13 @@
  },
  {
   "method": "KERV, Kalman override off",
-  "speedup_mean": NaN,
+  "speedup_mean": 1.088163468386352,
   "success_mean": 70.5,
   "speedup": [
-   NaN,
-   NaN,
-   NaN,
-   NaN
+   1.042504112281187,
+   1.116576189884101,
+   1.0567275703447825,
+   1.1368460010353376
   ],
   "success": [
    82.8,
@@ -86,13 +86,13 @@
  },
  {
   "method": "Ours: previous-action draft",
-  "speedup_mean": NaN,
+  "speedup_mean": 1.3535248595745795,
   "success_mean": 75.35,
   "speedup": [
-   NaN,
-   NaN,
-   NaN,
-   NaN
+   1.303061590504918,
+   1.3579119187611408,
+   1.1966405055298452,
+   1.556485423502414
   ],
   "success": [
    83.8,
