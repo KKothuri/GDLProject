@@ -69,7 +69,9 @@ def hard(m):
 
 
 for lab, m in [("OpenVLA", "ar"), ("exact", "spec"), ("r=3", "relaxed_r3"), ("r=5", "relaxed_r5"), ("r=9", "relaxed_r9"),
-               ("ours exact", "prev"), ("ours r=3, p>=0.1 p_top", "prev_r3t01"), ("ours r=9, p>=0.01 p_top", "prev_r9t001")]:
+               ("Spec-VLA gate c=0.7 (r=9 where p_top<0.7)", "adaptive_r9_c0.7"), ("Spec-VLA gate c=0.9", "adaptive_r9_c0.9"),
+               ("ours exact", "prev"), ("ours r=3, p>=0.1 p_top", "prev_r3t01"), ("ours r=9, p>=0.01 p_top", "prev_r9t001"),
+               ("ours gate c=0.7", "prev_r9c07"), ("ours gate c=0.9", "prev_r9c09")]:
     out.append(f"| {lab} | " + " | ".join(hard(m)) + " |")
 
 out += ["", "## Same-GPU latency, all methods (one job + one A40 per suite, task 0, 5 episodes; results/latency2). "
@@ -81,6 +83,10 @@ for stat in ["mean", "median"]:
                               env={**os.environ, "STAT": stat, "LAT_OUT": "results/latency2"}).stdout.rstrip())
 out += ["```", "", "Fair AR reference: stock OpenVLA HF generate = 7 LLM calls, ~283 ms/step on the same A40 "
         "(results/ar_timing). SpecVLA's AR mode makes 8 calls (~315 ms), so speedups above are vs a slow baseline.", ""]
+out += ["## Same-GPU latency, uncertainty gate (results/latency3; same setup, SET=adaptive)", "", "```"]
+out.append(subprocess.run(["python", "scripts/latency_summary.py"], capture_output=True, text=True,
+                          env={**os.environ, "STAT": "mean", "LAT_OUT": "results/latency3"}).stdout.rstrip())
+out += ["```", ""]
 out += ["## Ours vs stock OpenVLA, same A40 per suite (task 0, 3 episodes; results/prevact)", "",
         "| Suite | stock HF ms | ours ms | speedup | LLM calls/step (stock 7) |", "|---|---|---|---|---|"]
 for S in SUITES:

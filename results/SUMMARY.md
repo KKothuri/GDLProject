@@ -26,9 +26,13 @@ Spec-VLA r=5 was run only on libero_10 (paper's Long setting) and the hard tasks
 | r=3 | 43/50 | 42/50 | 31/50 | 29/50 | 21/50 | 166/250 |
 | r=5 | 38/50 | 39/50 | 30/50 | 22/50 | 16/50 | 145/250 |
 | r=9 | 35/50 | 31/50 | 20/50 | 24/50 | 17/50 | 127/250 |
+| Spec-VLA gate c=0.7 (r=9 where p_top<0.7) | 43/50 | 41/50 | 27/50 | 26/50 | 24/50 | 161/250 |
+| Spec-VLA gate c=0.9 | 43/50 | 48/50 | 31/50 | 30/50 | 20/50 | 172/250 |
 | ours exact | 43/50 | 40/50 | 31/50 | 28/50 | 28/50 | 170/250 |
 | ours r=3, p>=0.1 p_top | 43/50 | 38/50 | 32/50 | 29/50 | 21/50 | 163/250 |
 | ours r=9, p>=0.01 p_top | 45/50 | 44/50 | 30/50 | 21/50 | 24/50 | 164/250 |
+| ours gate c=0.7 | 45/50 | 41/50 | 31/50 | 28/50 | 20/50 | 165/250 |
+| ours gate c=0.9 | 41/50 | 39/50 | 29/50 | 28/50 | 18/50 | 155/250 |
 
 ## Same-GPU latency, all methods (one job + one A40 per suite, task 0, 5 episodes; results/latency2). Speedup vs `hf` = stock OpenVLA generate. `ar` = SpecVLA AR mode (8 calls for 7 tokens)
 
@@ -36,26 +40,52 @@ Spec-VLA r=5 was run only on libero_10 (paper's Long setting) and the hard tasks
 [mean]
 method               libero_spatial         libero_object           libero_goal             libero_10
 speedup vs hf
-hf                277 ms (1.00x)n=597      278 ms (1.00x)n=850      285 ms (1.00x)n=1212     290 ms (1.00x)n=2244
-prev              212 ms (1.30x)n=536      205 ms (1.36x)n=865      238 ms (1.20x)n=709      187 ms (1.56x)n=2176
-ar                307 ms (0.90x)n=600      308 ms (0.90x)n=745      315 ms (0.90x)n=1173     316 ms (0.92x)n=2207
-spec              306 ms (0.90x)n=601      288 ms (0.97x)n=739      331 ms (0.86x)n=752      310 ms (0.94x)n=1636
-relaxed_r9        260 ms (1.06x)n=529      248 ms (1.12x)n=764      272 ms (1.05x)n=974      254 ms (1.14x)n=2274
-kerv              230 ms (1.20x)n=697      222 ms (1.26x)n=945      243 ms (1.17x)n=1411     234 ms (1.24x)n=2141
-kerv_noKF         265 ms (1.04x)n=421      249 ms (1.12x)n=1000     270 ms (1.06x)n=950      255 ms (1.14x)n=2337
+hf                    277 ms (1.00x)n=597      278 ms (1.00x)n=850      285 ms (1.00x)n=1212     290 ms (1.00x)n=2244
+prev                  212 ms (1.30x)n=536      205 ms (1.36x)n=865      238 ms (1.20x)n=709      187 ms (1.56x)n=2176
+prev_r9c07                            -                     -                     -                     -
+prev_r9c09                            -                     -                     -                     -
+ar                    307 ms (0.90x)n=600      308 ms (0.90x)n=745      315 ms (0.90x)n=1173     316 ms (0.92x)n=2207
+spec                  306 ms (0.90x)n=601      288 ms (0.97x)n=739      331 ms (0.86x)n=752      310 ms (0.94x)n=1636
+relaxed_r9            260 ms (1.06x)n=529      248 ms (1.12x)n=764      272 ms (1.05x)n=974      254 ms (1.14x)n=2274
+adaptive_r9_c0.7                      -                     -                     -                     -
+adaptive_r9_c0.9                      -                     -                     -                     -
+kerv                  230 ms (1.20x)n=697      222 ms (1.26x)n=945      243 ms (1.17x)n=1411     234 ms (1.24x)n=2141
+kerv_noKF             265 ms (1.04x)n=421      249 ms (1.12x)n=1000     270 ms (1.06x)n=950      255 ms (1.14x)n=2337
 [median]
 method               libero_spatial         libero_object           libero_goal             libero_10
 speedup vs hf
-hf                277 ms (1.00x)n=597      278 ms (1.00x)n=850      285 ms (1.00x)n=1212     285 ms (1.00x)n=2244
-prev              217 ms (1.27x)n=536      218 ms (1.28x)n=865      254 ms (1.12x)n=709      190 ms (1.50x)n=2176
-ar                307 ms (0.90x)n=600      308 ms (0.90x)n=745      315 ms (0.91x)n=1173     315 ms (0.90x)n=2207
-spec              294 ms (0.94x)n=601      294 ms (0.95x)n=739      351 ms (0.81x)n=752      300 ms (0.95x)n=1636
-relaxed_r9        244 ms (1.13x)n=529      245 ms (1.14x)n=764      249 ms (1.14x)n=974      249 ms (1.14x)n=2274
-kerv              241 ms (1.15x)n=697      242 ms (1.15x)n=945      247 ms (1.15x)n=1411     246 ms (1.16x)n=2141
-kerv_noKF         242 ms (1.14x)n=421      243 ms (1.15x)n=1000     247 ms (1.15x)n=950      247 ms (1.16x)n=2337
+hf                    277 ms (1.00x)n=597      278 ms (1.00x)n=850      285 ms (1.00x)n=1212     285 ms (1.00x)n=2244
+prev                  217 ms (1.27x)n=536      218 ms (1.28x)n=865      254 ms (1.12x)n=709      190 ms (1.50x)n=2176
+prev_r9c07                            -                     -                     -                     -
+prev_r9c09                            -                     -                     -                     -
+ar                    307 ms (0.90x)n=600      308 ms (0.90x)n=745      315 ms (0.91x)n=1173     315 ms (0.90x)n=2207
+spec                  294 ms (0.94x)n=601      294 ms (0.95x)n=739      351 ms (0.81x)n=752      300 ms (0.95x)n=1636
+relaxed_r9            244 ms (1.13x)n=529      245 ms (1.14x)n=764      249 ms (1.14x)n=974      249 ms (1.14x)n=2274
+adaptive_r9_c0.7                      -                     -                     -                     -
+adaptive_r9_c0.9                      -                     -                     -                     -
+kerv                  241 ms (1.15x)n=697      242 ms (1.15x)n=945      247 ms (1.15x)n=1411     246 ms (1.16x)n=2141
+kerv_noKF             242 ms (1.14x)n=421      243 ms (1.15x)n=1000     247 ms (1.15x)n=950      247 ms (1.16x)n=2337
 ```
 
 Fair AR reference: stock OpenVLA HF generate = 7 LLM calls, ~283 ms/step on the same A40 (results/ar_timing). SpecVLA's AR mode makes 8 calls (~315 ms), so speedups above are vs a slow baseline.
+
+## Same-GPU latency, uncertainty gate (results/latency3; same setup, SET=adaptive)
+
+```
+method               libero_spatial         libero_object           libero_goal             libero_10
+speedup vs hf
+hf                    281 ms (1.00x)n=597      292 ms (1.00x)n=850      290 ms (1.00x)n=1212     280 ms (1.00x)n=2244
+prev                  216 ms (1.30x)n=536      211 ms (1.38x)n=865      248 ms (1.17x)n=709      181 ms (1.54x)n=2176
+prev_r9c07            215 ms (1.31x)n=619      198 ms (1.47x)n=876      200 ms (1.45x)n=1124     180 ms (1.56x)n=2094
+prev_r9c09            201 ms (1.39x)n=619      209 ms (1.40x)n=692      196 ms (1.48x)n=991      179 ms (1.57x)n=1955
+ar                                    -                     -                     -                     -
+spec                  315 ms (0.89x)n=601      294 ms (0.99x)n=739      330 ms (0.88x)n=752      303 ms (0.93x)n=1636
+relaxed_r9                            -                     -                     -                     -
+adaptive_r9_c0.7      299 ms (0.94x)n=759      296 ms (0.98x)n=791      319 ms (0.91x)n=844      269 ms (1.04x)n=1841
+adaptive_r9_c0.9      288 ms (0.97x)n=790      281 ms (1.04x)n=746      308 ms (0.94x)n=1272     278 ms (1.01x)n=2034
+kerv                                  -                     -                     -                     -
+kerv_noKF                             -                     -                     -                     -
+```
 
 ## Ours vs stock OpenVLA, same A40 per suite (task 0, 3 episodes; results/prevact)
 

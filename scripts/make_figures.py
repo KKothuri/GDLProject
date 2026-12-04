@@ -84,14 +84,14 @@ if have_lat:
         ax.scatter(x, y, s=(140 if key == "ours" else 90) * (0.35 if REPORT else 1), color=C[key], edgecolor="white", linewidth=1 if REPORT else 2, zorder=3)
         off, ha = {"ours": ((0, 12), "center"), "kerv_noKF": ((9, -16), "left")}.get(key, ((9, -4), "left"))
         if REPORT and key == "spec":
-            off, ha = ((0, 12), "center")
+            off, ha = ((-7, -3), "right")
         off = tuple(o * (0.6 if REPORT else 1) for o in off)
         ax.annotate(lab, (x, y), xytext=off, textcoords="offset points", color=INK, ha=ha,
                     fontsize=FS, fontweight="bold" if key == "ours" else "normal")
     ax.axvline(1, color=MUTED, lw=1, ls=(0, (3, 3)))
-    ax.set_xlabel("Speedup vs stock OpenVLA (same A40, higher is better)")
+    ax.set_xlabel("Speedup vs stock OpenVLA (same A40)" if REPORT else "Speedup vs stock OpenVLA (same A40, higher is better)")
     ax.set_ylabel("LIBERO success, mean of 4 suites (%)")
-    ax.set_xlim(0.8, max(r[2] for r in rows) + 0.35); ax.set_ylim(50, 78)
+    ax.set_xlim(0.62 if REPORT else 0.8, max(r[2] for r in rows) + 0.35); ax.set_ylim(50, 78)
     save(fig, "speed_success")
 
 # 2. where the time goes (ms per step, mean over suites)

@@ -30,6 +30,7 @@
 \vskip 0.3in
 ]
 \printAffiliationsAndNotice{}
+\chead{\small\bf Reuse the Last Action: Training-Free Speculative Decoding for OpenVLA}% sty's height check misfires
 
 \begin{abstract}
 Vision-language-action (VLA) models such as OpenVLA produce a robot action as 7 tokens, one 7B-parameter
@@ -42,7 +43,8 @@ replacing every fourth action with a Kalman-filter prediction, which costs 21 po
 propose a drafter-free method: use the previous step's action tokens as the draft and verify them exactly. It
 needs no training and no extra memory, keeps the success rate of exact decoding (75.3\% vs.\ 75.1\%), and is
 1.35$\times$ faster than stock OpenVLA on average, the fastest of all methods in every suite. Finally, we test
-the uncertainty-adaptive relaxed acceptance rule we originally proposed and explain why it cannot recover much speed.
+the uncertainty-gated relaxed acceptance rule we originally proposed. It avoids most of the success loss of fixed
+relaxation and raises our method to 1.45$\times$, but it gives Spec-VLA almost no speed.
 \end{abstract}
 
 \textbf{Index Terms:} vision-language-action models, speculative decoding, inference latency, robot manipulation,
@@ -73,7 +75,8 @@ gain, and that a much simpler draft source exists. Our contributions are:
   and KERV's released code overrides OpenVLA's action with a Kalman prediction every 4th step.
 \item A training-free, drafter-free exact method, \emph{previous-action drafting}, that is the fastest of all
   tested methods (1.20--1.56$\times$) with no loss of success.
-\item A closed-loop test and error analysis of relaxed and uncertainty-adaptive acceptance.
+\item An error analysis of relaxed acceptance and a closed-loop test of uncertainty-gated acceptance on both
+  drafters, which brings our method to 1.45$\times$.
 \end{itemize}
 
 \section{Background and Related Work}
@@ -135,8 +138,8 @@ OpenVLA is unsure,
 \label{eq:adaptive}
 \end{equation}
 with $\hat a=\arg\max p$. When the model is confident, a nearby bin is likely a real error; when it is unsure, nearby
-bins are nearly as good. We apply Eq.~\ref{eq:adaptive} to the Spec-VLA drafter ($r_{\max}=9$, $c\in\{0.7,0.9\}$) and a
-probability-ratio variant to our draft (accept if $|d-\hat a|\le r$ and $p(d)\ge\tau\,p(\hat a)$).
+bins are nearly as good. We call the indicator the \emph{uncertainty gate} and apply it to both the Spec-VLA drafter and our
+previous-action draft, with $r_{\max}=9$ and $c\in\{0.7,0.9\}$.
 
 \section{Results and Discussion}
 \subsection{Reproduction and a fair baseline}
@@ -204,37 +207,47 @@ with success; previous-action drafting is faster without a success cost.}
 \label{fig:repeat}
 \end{figure}
 
-\subsection{Why relaxed and adaptive acceptance do not pay}
+\subsection{Relaxed and uncertainty-gated acceptance}
 Table~\ref{tab:hard} reports the 5 tasks with the largest exact vs.\ $r{=}9$ success gap. Success falls steadily
 as $r$ grows (178$\to$127 of 250 for Spec-VLA). Our logs explain this: 44--63\% of tokens accepted at $r{=}9$ differ from
 OpenVLA's choice, by 5 bins on average, and 85\% of those have probability $<10^{-3}$ under OpenVLA, whose own choice has
 median probability 0.95. Relaxed acceptance mostly overrides a \emph{confident} model.
 
-This also explains why the uncertainty-adaptive rule (Eq.~\ref{eq:adaptive}) cannot recover much speed. Of the
-164k tokens that $r{=}9$ accepts only because of relaxation, just 22\% occur where $\max p<0.7$ and 39\% where
-$\max p<0.9$. The rule removes exactly the accepts that harm success, but those are also most of the accepts that give
-speed. \AdaptResultSentence{} With our own draft, the probability-ratio rule cut calls only from 4.46 to 4.02--4.29
-per step and did not raise success (Table~\ref{tab:hard}). We also checked whether simple signals (gripper contact,
-model confidence, accumulated drift from the exact trajectory) separate failed from successful episodes; none did,
-so we found no per-token warning sign that a smarter rule could use.
+This motivates the uncertainty gate (Eq.~\ref{eq:adaptive}), which turns relaxation off exactly where OpenVLA is
+confident. It works as intended for success: on the hard tasks, gated Spec-VLA keeps 161--172 of 250 against 127 for
+fixed $r{=}9$ (Table~\ref{tab:hard}). But the same logs show its limit: of the 164k tokens that $r{=}9$ accepts only
+because of relaxation, just 22\% occur where $\max p<0.7$ and 39\% where $\max p<0.9$. The gate keeps only about a
+third of the saved passes (3.8--3.9 per step vs.\ 4.1 exact and 3.1 at $r{=}9$), which is not enough to pay for
+Spec-VLA's drafter: gated Spec-VLA runs at 0.97--0.99$\times$ stock.
+
+With our draft there is no drafter cost, so the saved calls turn directly into time. The gate cuts calls from 4.46 to
+3.8--4.0 per step and raises the mean speedup from 1.35$\times$ to 1.45$\times$ ($c{=}0.7$) and 1.46$\times$
+($c{=}0.9$). The price is some success on the hard tasks (165 and 155 vs.\ 170 of 250), almost all of it on one
+long task (\texttt{libero\_10} task 9: 28 exact vs.\ 20 and 18 gated). With 50 episodes per task the $c{=}0.7$ loss
+is within noise; the $c{=}0.9$ loss is likely real. An earlier variant that gates by the ratio $p(d)/p(\hat a)$
+instead of by $\max p$ behaved similarly (163--164 of 250, 4.0--4.3 calls). We also checked whether simple signals
+(gripper contact, model confidence, drift from the exact trajectory) separate failed from successful episodes; none
+did, so we found no stronger per-token warning sign to build a rule on.
 
 \begin{table}[t]
-\caption{Successes out of 250 on the 5 hardest tasks (object 0/1, goal 9, long 0/9) and language-model calls per
-step. These tasks were chosen by the exact vs.\ $r{=}9$ gap, which flatters Spec-VLA exact.}
+\caption{Hard-task success (out of 250; object 0/1, goal 9, long 0/9), language-model calls per step
+(prefill included), and mean speedup over stock on the same A40. ``Gate $c$'': relax to $r{=}9$ only where $\max p<c$.
+Task selection by the exact vs.\ $r{=}9$ gap flatters Spec-VLA exact.}
 \label{tab:hard}
-\centering\footnotesize
-\begin{tabular}{lcc}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
 \toprule
-Method & Success /250 & Calls/step \\
+Method & Success & Calls & Speedup \\
 \midrule
-OpenVLA (stock) & 160 & 7.00 \\
-Spec-VLA exact & 178 & -- \\
-Spec-VLA $r{=}3/5/9$ & 166/145/127 & -- \\
-Spec-VLA adaptive $c{=}0.7$ & \AdaptSuccA{} & -- \\
-Spec-VLA adaptive $c{=}0.9$ & \AdaptSuccB{} & -- \\
-Ours exact & 170 & 4.46 \\
-Ours $r{=}3$, $\tau{=}0.1$ & 163 & 4.29 \\
-Ours $r{=}9$, $\tau{=}0.01$ & 164 & 4.02 \\
+OpenVLA (stock) & 160 & 7.00 & 1.00 \\
+Spec-VLA exact & 178 & 5.10 & 0.92 \\
+Spec-VLA $r{=}9$ & 127 & 4.06 & 1.09 \\
+Spec-VLA gate $c{=}0.7$ & \AdaptSuccA{} & 4.94 & 0.97 \\
+Spec-VLA gate $c{=}0.9$ & \AdaptSuccB{} & 4.83 & 0.99 \\
+\midrule
+Ours exact & 170 & 4.46 & 1.35 \\
+Ours gate $c{=}0.7$ & 165 & 4.03 & \textbf{1.45} \\
+Ours gate $c{=}0.9$ & 155 & 3.83 & \textbf{1.46} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -244,7 +257,9 @@ On an A40, the fixed cost of vision and prefill (92 of 283\,ms) and the cost of 
 for speculative decoding of OpenVLA, and much of the speed reported for prior methods comes from a slow reference or
 from skipping the model. Robot actions are smooth enough that the previous action is a strong free draft: exact
 verification of it gives 1.35$\times$ with no loss of success, no training and no extra memory, more than any trained
-drafter we tested. Relaxing acceptance, even only where the model is unsure, trades success for little speed.
+drafter we tested. Relaxing acceptance only where the model is unsure (our original idea) avoids most of the damage
+of fixed relaxation; it cannot rescue a costly drafter, but on top of the free previous-action draft it reaches
+1.45$\times$ at a small success cost.
 
 \textbf{Limitations.} We used one GPU type (A40), while prior papers used RTX 4090s, so absolute speedups are not
 directly comparable. Latency was measured on task 0 of each suite (5 episodes, about 600--2{,}300 steps per method).

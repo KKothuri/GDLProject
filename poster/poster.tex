@@ -153,8 +153,10 @@ speed with success.
         reject have probability $<10^{-3}$ under OpenVLA, while OpenVLA's own choice has median probability 0.95.
   \item \textbf{No simple per-token warning sign.} Gripper contact, model confidence and drift did not separate
         failed from successful episodes.
-  \item \textbf{Relaxing our rule does not pay.} Accepting guesses within 3 or 9 bins (if OpenVLA gives them
-        reasonable probability) cut calls from 4.5 to 4.0--4.3, with no success gain on our 5 hardest tasks.
+  \item \textbf{Uncertainty gate: relax only where OpenVLA is unsure} (top probability $<c$, else exact).
+        It avoids most of the success loss of fixed $r{=}9$ (161--172 vs 127 of 250 on our 5 hardest tasks), but saves
+        too few calls to pay for Spec-VLA's drafter (0.97--0.99$\times$). On our free draft it gives
+        \textbf{1.45$\times$} ($c{=}0.7$, 165 vs 170 of 250 exact).
 \end{itemize}
 \end{block}
 
