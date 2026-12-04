@@ -151,4 +151,5 @@ for key, lab, x, y, sp, succ in rows:
         lines.append(f"\\newcommand{{\\SP{mac[key]}{name}}}{{{'--' if np.isnan(v) else f'{v:.2f}'}}}")
     for name, v in zip(suf, list(succ) + [y]):
         lines.append(f"\\newcommand{{\\SR{mac[key]}{name}}}{{{v:.1f}}}")
-open("poster/numbers.tex", "w").write("\n".join(lines) + "\n")
+for d in ("poster", "report"):  # each folder is self-contained (Overleaf upload)
+    open(f"{d}/numbers.tex", "w").write("\n".join(lines) + "\n")

@@ -1,3 +1,6 @@
+% ICML 2021 template. Overleaf: upload this folder (report.tex, refs.bib, *.sty, icml2021.bst, numbers.tex,
+% adaptive_numbers.tex, figs/), compiler pdfLaTeX. numbers.tex comes from scripts/make_figures.py;
+% adaptive_numbers.tex is filled by hand from results (sources listed inside).
 \documentclass{article}
 \usepackage{microtype}
 \usepackage{graphicx}
@@ -6,7 +9,7 @@
 \usepackage{hyperref}
 \newcommand{\theHalgorithm}{\arabic{algorithm}}
 \usepackage[accepted]{icml2021}
-\input{../poster/numbers.tex}
+\input{numbers.tex}
 % numbers for the uncertainty-adaptive runs (filled from results/specvla/adaptive_*)
 \input{adaptive_numbers.tex}
 
