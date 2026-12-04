@@ -8,7 +8,8 @@ agg = np.mean if os.environ.get("STAT") == "mean" else np.median
 
 R = os.environ.get("LAT_OUT", "results/latency")
 SUITES = ["libero_spatial", "libero_object", "libero_goal", "libero_10"]
-METHODS = ["hf", "prev", "ar", "spec", "relaxed_r9", "kerv", "kerv_noKF"]
+METHODS = ["hf", "prev", "prev_r9c07", "prev_r9c09", "ar", "spec", "relaxed_r9", "adaptive_r9_c0.7", "adaptive_r9_c0.9",
+           "kerv", "kerv_noKF"]  # methods without data in LAT_OUT print as '-' 
 
 
 def steps(method, suite):
@@ -34,4 +35,4 @@ for m in METHODS:
     for s in SUITES:
         x = steps(m, s)
         row += f"{'-':>22}" if not x else f"{agg(x):8.0f} ms ({ar[s] / agg(x):4.2f}x)n={len(x):<4}"
-    print(f"{m:12} {row}")
+    print(f"{m:16} {row}")

@@ -4,6 +4,7 @@
 #   results/latency/<method>/...  (specvla JSONs: step_ms; KERV: logs/*/*stats.json [start,end] pairs)
 # Methods: ar, spec (exact), relaxed_r9 (scripts/specvla_eval.py); kerv (released, forced Kalman every 4th),
 # kerv_noKF (KERV_FORCE_KF_EVERY=0). Summarize with scripts/latency_summary.py.
+# SET=adaptive: instead run hf, prev, prev_r9c07/c09 (ours + uncertainty gate), spec, adaptive_r9_c0.7/c0.9 only.
 #SBATCH --job-name=latbench
 #SBATCH --partition=kira-lab
 #SBATCH --account=kira-lab
@@ -30,6 +31,22 @@ for S in ${SUITE_IDS:-0 1 2 3}; do
   SUITE=${SUITES[$S]}
   BASE=$(python -c "from huggingface_hub import snapshot_download as s; print(s('openvla/openvla-7b-finetuned-libero-${CKPTS[$S]}', local_files_only=True))")
   DRAFT=$PROJ/checkpoints/specvla_drafters/$SUITE
+  if [ "$SET" = adaptive ]; then
+    for V in "hf hf" "prev prev" "prev prev_r9c07 --relax_r 9 --relax_conf 0.7" "prev prev_r9c09 --relax_r 9 --relax_conf 0.9"; do
+      set -- $V; M=$1; TAG=$2; shift 2
+      echo "=== $SUITE $TAG $(date)"
+      (cd $R && PYTHONPATH=$PROJ/third_party/openvla python $PROJ/scripts/prevact_eval.py --mode $M --pretrained_checkpoint $BASE \
+        --task_suite_name $SUITE --task_id 0 --num_trials_per_task $EPS --out $R/$TAG/${SUITE}_task0.json "$@")
+    done
+    for V in "spec spec" "adaptive adaptive_r9_c0.7 --adapt_conf 0.7" "adaptive adaptive_r9_c0.9 --adapt_conf 0.9"; do
+      set -- $V; MODE=$1; TAG=$2; shift 2
+      echo "=== $SUITE $TAG $(date)"
+      (cd $R && PYTHONPATH=$PROJ/third_party/SpecVLA:$PROJ/third_party/SpecVLA/openvla python $PROJ/scripts/specvla_eval.py \
+        --mode $MODE --relax_threshold 9 --pretrained_checkpoint $BASE --spec_checkpoint $DRAFT \
+        --task_suite_name $SUITE --task_id 0 --num_trials_per_task $EPS --out_dir $R/$TAG "$@")
+    done
+    continue
+  fi
   for M in hf prev; do
     echo "=== $SUITE $M $(date)"
     (cd $R && PYTHONPATH=$PROJ/third_party/openvla python $PROJ/scripts/prevact_eval.py --mode $M --pretrained_checkpoint $BASE \
