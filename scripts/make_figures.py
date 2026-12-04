@@ -17,7 +17,7 @@ FS = 7 if REPORT else 12  # annotation font size
 def size(w, h):  # poster size -> one ICML column (3.25 in)
     return (3.4, 3.4 * h / w) if REPORT else (w, h)
 # categorical slots in fixed order (dataviz reference palette, light mode)
-C = {"ours": "#2a78d6", "spec": "#eb6834", "r9": "#1baf7a", "kerv": "#eda100", "kerv_noKF": "#e87ba4", "hf": "#008300"}
+C = {"ours_gate": "#7a4fd1", "spec_gate": "#b5651d", "ours": "#2a78d6", "spec": "#eb6834", "r9": "#1baf7a", "kerv": "#eda100", "kerv_noKF": "#e87ba4", "hf": "#008300"}
 INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3de"
 plt.rcParams.update({"font.size": 7.5 if REPORT else 13, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
                      "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False, "font.family": "DejaVu Sans"})
@@ -33,14 +33,16 @@ def txt_success(pattern):
     return 100 * k / n
 
 
-def json_success(pattern):
+def json_success(pattern, need=0):
     k = n = 0
+    if len(glob.glob(pattern)) < need:  # incomplete run -> no number
+        return np.nan
     for f in glob.glob(pattern):
         E = json.load(open(f))["episodes"]; k += sum(e["success"] for e in E); n += len(E)
     return 100 * k / n
 
 
-def lat_steps(method, suite):
+def lat_steps(method, suite, LAT=LAT):
     ms = []
     if method.startswith("kerv"):
         for f in glob.glob(f"{LAT}/{method}/{suite}/logs/*/*stats.json"):
@@ -68,11 +70,28 @@ methods = [  # key, label, latency dir, success per suite
     ("kerv", "KERV (as released)", "kerv", [txt_success(f"results/kerv/{s}/logs/*/*.txt") for s in SUITES]),
     ("kerv_noKF", "KERV, Kalman override off", "kerv_noKF", [txt_success(f"results/kerv_noKF/{s}/logs/*/*.txt") for s in SUITES]),
     ("ours", "Ours: previous-action draft", "prev", [json_success(f"results/prevact_full/prev/{s}_t*.json") for s in SUITES]),
+    # uncertainty gate (r=9 only where p_top < c): timed in results/latency3; full-suite success only once all 10 tasks exist
+    ("spec_gate", "Spec-VLA + uncertainty gate", "adaptive_r9_c0.9",
+     [json_success(f"results/specvla/adaptive_r9_c0.9/{s}_task*.json", need=10) for s in SUITES]),
+    ("ours_gate", "Ours + uncertainty gate", "prev_r9c07",
+     [json_success(f"results/prevact_full/prev_r9c07/{s}_t*.json", need=10) for s in SUITES]),
 ]
+LAT_OF = {"spec_gate": "results/latency3", "ours_gate": "results/latency3"}
+HARD = [("libero_object", 0), ("libero_object", 1), ("libero_goal", 9), ("libero_10", 0), ("libero_10", 9)]
+HARD_DIR = {"spec": "results/specvla/spec/{s}_task{t}.json", "r9": "results/specvla/relaxed_r9/{s}_task{t}.json",
+            "spec_gate": "results/specvla/adaptive_r9_c0.9/{s}_task{t}.json", "ours": "results/prevact_full/prev/{s}_t{t}.json",
+            "ours_gate": "results/prevact_full/prev_r9c07/{s}_t{t}.json"}
+def hard_success(key):  # successes out of 250 on the 5 hard tasks
+    if key in HARD_DIR:
+        return sum(e["success"] for s, t in HARD for e in json.load(open(HARD_DIR[key].format(s=s, t=t)))["episodes"])
+    pat = {"hf": "results/baseline_openvla/{s}/logs/*task{t}-*.txt", "kerv": "results/kerv/{s}/logs/{s}_task{t}/*.txt",
+           "kerv_noKF": "results/kerv_noKF/{s}/logs/{s}_task{t}/*.txt"}[key]
+    return round(sum(txt_success(pat.format(s=s, t=t)) / 2 for s, t in HARD))  # % of 50 -> count
 have_lat = os.path.isdir(f"{LAT}/hf")
 rows = []
 for key, lab, d, succ in methods:
-    sp = [lat_steps("hf", s) / lat_steps(d, s) for s in SUITES] if have_lat else [np.nan] * 4
+    L = LAT_OF.get(key, LAT)
+    sp = [lat_steps("hf", s, L) / lat_steps(d, s, L) for s in SUITES] if have_lat else [np.nan] * 4
     rows.append((key, lab, np.mean(sp), np.mean(succ), sp, succ))
     print(f"{lab:32} speedup {np.mean(sp):.2f}x {np.round(sp, 2)}  success {np.mean(succ):.1f} {np.round(succ, 1)}")
 json.dump([{"method": r[1], "speedup_mean": r[2], "success_mean": r[3], "speedup": r[4], "success": r[5]} for r in rows],
@@ -81,6 +100,8 @@ if have_lat:
     fig, ax = plt.subplots(figsize=size(7.5, 5.6))
     ax.grid(color=GRID, lw=1); ax.set_axisbelow(True)
     for key, lab, x, y, _, _ in rows:
+        if np.isnan(y):
+            continue
         ax.scatter(x, y, s=(140 if key == "ours" else 90) * (0.35 if REPORT else 1), color=C[key], edgecolor="white", linewidth=1 if REPORT else 2, zorder=3)
         off, ha = {"ours": ((0, 12), "center"), "kerv_noKF": ((9, -16), "left")}.get(key, ((9, -4), "left"))
         if REPORT and key == "spec":
@@ -93,6 +114,29 @@ if have_lat:
     ax.set_ylabel("LIBERO success, mean of 4 suites (%)")
     ax.set_xlim(0.62 if REPORT else 0.8, max(r[2] for r in rows) + 0.35); ax.set_ylim(50, 78)
     save(fig, "speed_success")
+
+# 1b. same, but success on the 5 hard tasks (the only success numbers for the uncertainty-gated methods)
+if have_lat and not REPORT:
+    fig, ax = plt.subplots(figsize=size(7.5, 4.6))
+    ax.grid(color=GRID, lw=1); ax.set_axisbelow(True)
+    lab2 = {"spec_gate": "Spec-VLA + gate", "ours_gate": "Ours + gate", "ours": "Ours", "r9": "Spec-VLA r=9",
+            "kerv_noKF": "KERV, no Kalman"}
+    pts = {key: (x, hard_success(key) / 2.5) for key, lab, x, y, _, _ in rows}
+    for a_, b_ in [("r9", "spec_gate"), ("ours", "ours_gate")]:  # arrows: adding the gate
+        ax.annotate("", pts[b_], pts[a_], arrowprops=dict(arrowstyle="->", color=MUTED, lw=1.2, shrinkA=6, shrinkB=6))
+    for key, lab, x, y, _, _ in rows:
+        hx, hy = pts[key]
+        big = key in ("ours", "ours_gate")
+        ax.scatter(hx, hy, s=140 if big else 90, color=C[key], edgecolor="white", linewidth=2, zorder=3)
+        off, ha = {"ours": ((0, 10), "center"), "ours_gate": ((0, -20), "center"), "spec": ((0, 9), "center"),
+                   "hf": ((9, -8), "left"), "spec_gate": ((9, 0), "left"), "kerv_noKF": ((9, -4), "left")}.get(key, ((9, -4), "left"))
+        ax.annotate(lab2.get(key, lab), (hx, hy), xytext=off, textcoords="offset points", color=INK, ha=ha,
+                    fontsize=12, fontweight="bold" if big else "normal")
+    ax.axvline(1, color=MUTED, lw=1, ls=(0, (3, 3)))
+    ax.set_xlabel("Speedup vs stock OpenVLA (same A40)")
+    ax.set_ylabel("success on 5 hardest tasks (%)")
+    ax.set_xlim(0.8, 1.62); ax.set_ylim(35, 76)
+    save(fig, "hard_speed_success")
 
 # 2. where the time goes (ms per step, mean over suites)
 def prof(mode):
@@ -143,13 +187,14 @@ save(fig, "token_repeat")
 print("repeat rate per dim", np.round(rate, 1), "steps", n)
 
 # 4. numbers for the poster table -> poster/numbers.tex (\SP<method><suite> speedups, \SR<method><suite> success)
-mac = {"hf": "Stock", "spec": "SpecExact", "r9": "SpecRnine", "kerv": "Kerv", "kerv_noKF": "KervNoKF", "ours": "Ours"}
+mac = {"spec_gate": "SpecGate", "ours_gate": "OursGate", "hf": "Stock", "spec": "SpecExact", "r9": "SpecRnine", "kerv": "Kerv", "kerv_noKF": "KervNoKF", "ours": "Ours"}
 suf = ["Spatial", "Object", "Goal", "Long", "Mean"]
 lines = ["% generated by scripts/make_figures.py; do not edit"]
 for key, lab, x, y, sp, succ in rows:
     for name, v in zip(suf, list(sp) + [x]):
         lines.append(f"\\newcommand{{\\SP{mac[key]}{name}}}{{{'--' if np.isnan(v) else f'{v:.2f}'}}}")
     for name, v in zip(suf, list(succ) + [y]):
-        lines.append(f"\\newcommand{{\\SR{mac[key]}{name}}}{{{v:.1f}}}")
+        lines.append(f"\\newcommand{{\\SR{mac[key]}{name}}}{{{'--' if np.isnan(v) else f'{v:.1f}'}}}")
+    lines.append(f"\\newcommand{{\\SH{mac[key]}}}{{{hard_success(key)}}}")
 for d in ("poster", "report"):  # each folder is self-contained (Overleaf upload)
     open(f"{d}/numbers.tex", "w").write("\n".join(lines) + "\n")

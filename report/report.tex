@@ -175,7 +175,8 @@ episode noise and the different eval harness, not from the method.
 
 \begin{table}[t]
 \caption{Speedup over stock OpenVLA \texttt{generate} on the same A40 (task 0 per suite, 5 episodes) and success rate
-over 500 episodes per suite. S/O/G/L = spatial/object/goal/long.}
+over 500 episodes per suite. S/O/G/L = spatial/object/goal/long. $^\dagger$Uncertainty gate (Sec.~3.3; $c{=}0.9$
+for Spec-VLA, $0.7$ for ours), timed in a separate same-GPU job; success only on the 5 hard tasks (Table~\ref{tab:hard}).}
 \label{tab:main}
 \centering\footnotesize\setlength{\tabcolsep}{2.5pt}
 \resizebox{\columnwidth}{!}{\begin{tabular}{lcccc}
@@ -191,6 +192,8 @@ KERV (released) & \SPKervMean & \SPKervSpatial/\SPKervObject/\SPKervGoal/\SPKerv
 KERV, no Kalman & \SPKervNoKFMean & \SPKervNoKFSpatial/\SPKervNoKFObject/\SPKervNoKFGoal/\SPKervNoKFLong & \SRKervNoKFMean & \SRKervNoKFLong \\
 \midrule
 \textbf{Ours} & \textbf{\SPOursMean} & \textbf{\SPOursSpatial/\SPOursObject/\SPOursGoal/\SPOursLong} & \textbf{\SROursMean} & \textbf{\SROursLong} \\
+Spec-VLA + gate$^\dagger$ & \SPSpecGateMean & \SPSpecGateSpatial/\SPSpecGateObject/\SPSpecGateGoal/\SPSpecGateLong & \SRSpecGateMean & \SRSpecGateLong \\
+\textbf{Ours + gate}$^\dagger$ & \textbf{\SPOursGateMean} & \textbf{\SPOursGateSpatial/\SPOursGateObject/\SPOursGateGoal/\SPOursGateLong} & \SROursGateMean & \SROursGateLong \\
 \bottomrule
 \end{tabular}}
 \end{table}
