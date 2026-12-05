@@ -104,7 +104,7 @@
  {
   "method": "Spec-VLA + uncertainty gate",
   "speedup_mean": 0.990587999327476,
-  "success_mean": NaN,
+  "success_mean": 75.3,
   "speedup": [
    0.9740396183157695,
    1.038864876137286,
@@ -112,16 +112,16 @@
    1.006170329652891
   ],
   "success": [
-   NaN,
-   NaN,
-   NaN,
-   NaN
+   83.6,
+   86.0,
+   78.0,
+   53.6
   ]
  },
  {
   "method": "Ours + uncertainty gate",
   "speedup_mean": 1.4479362248978653,
-  "success_mean": NaN,
+  "success_mean": 74.94999999999999,
   "speedup": [
    1.307263944359873,
    1.4726891810827363,
@@ -129,10 +129,10 @@
    1.559935641290594
   ],
   "success": [
-   NaN,
-   NaN,
-   NaN,
-   NaN
+   84.2,
+   87.0,
+   77.6,
+   51.0
   ]
  }
 ]

@@ -52,7 +52,7 @@
   {\Large Karthik Kothuri, Nandini A Dutta, Sandeep J Philip \quad$\cdot$\quad Georgia Tech \quad$\cdot$\quad ECE 6257, Fall 2026\par}
   \vskip0.8cm
   {\large Robot actions change slowly, so the last action is a free draft. With an uncertainty-aware acceptance rule,
-  OpenVLA runs \textbf{1.45$\times$ faster}, with no training and no extra model.\par}
+  OpenVLA runs \textbf{1.45$\times$ faster} at the same success rate, with no training and no extra model.\par}
 \end{beamercolorbox}
 \vskip1.5cm
 
@@ -146,15 +146,15 @@ Spec-VLA exact             & \SPSpecExactMean & \SRSpecExactMean\,\% & \SHSpecEx
 Spec-VLA relaxed $r{=}9$   & \SPSpecRnineMean & \SRSpecRnineMean\,\% & \SHSpecRnine \\
 KERV (as released)         & \SPKervMean & \SRKervMean\,\% & \SHKerv \\
 \midrule
-\newrow Spec-VLA + gate (2), $c{=}0.9$            & \SPSpecGateMean & \SRSpecGateMean & \SHSpecGate \\
+\newrow Spec-VLA + gate (2), $c{=}0.9$            & \SPSpecGateMean & \SRSpecGateMean\,\% & \SHSpecGate \\
 \newrow \textbf{Reuse last action} (1) & \best{\SPOursMean} & \best{\SROursMean\,\%} & \SHOurs \\
-\newrow \textbf{Reuse last action + gate} (1+2) & \best{\SPOursGateMean} & \SROursGateMean & \SHOursGate \\
+\newrow \textbf{Reuse last action + gate} (1+2) & \best{\SPOursGateMean} & \SROursGateMean\,\% & \SHOursGate \\
 \bottomrule
 \end{tabular}
 \raggedright\vskip0.5ex
 {\small Speedup: mean over 4 suites, task 0, 5 episodes per method, all methods in one job on one A40.
 Success: 50 episodes per task; ``5 hardest'' = successes out of 250 on the tasks where fixed relaxation hurt most.
-Gated methods were run on the 5 hardest tasks only (--). KERV with its Kalman override off: 1.09$\times$, 70.5\%.}
+KERV with its Kalman override off: 1.09$\times$, 70.5\%.}
 \end{block}
 
 \end{column}
@@ -166,9 +166,9 @@ Gated methods were run on the 5 hardest tasks only (--). KERV with its Kalman ov
 
 \begin{block}{Speed vs success}
 \centering\includegraphics[width=0.74\linewidth]{figs/speed_success.pdf}\par
-\raggedright{\small All 40 tasks. Relaxation and the Kalman override buy speed with success; Idea 1 does not.}\par
+\raggedright{\small All 40 tasks. Fixed relaxation and the Kalman override buy speed with success; Ideas 1 and 2 do not.}\par
 \centering\includegraphics[width=0.74\linewidth]{figs/hard_speed_success.pdf}\par
-\raggedright{\small 5 hardest tasks, where all methods were run. Arrows: adding the uncertainty gate (Idea 2).}
+\raggedright{\small 5 hardest tasks, where fixed relaxation hurts most. Arrows: adding the uncertainty gate (Idea 2).}
 \end{block}
 
 \begin{block}{Conclusions}
@@ -176,8 +176,8 @@ Gated methods were run on the 5 hardest tasks only (--). KERV with its Kalman ov
   \item \textbf{The baseline matters.} Against stock decoding, Spec-VLA on an A40 gives 0.9--1.1$\times$.
   \item \textbf{The last action is a better draft than a trained drafter:} 1.35$\times$ with the same success,
         fastest in every suite (1.20--1.56$\times$).
-  \item \textbf{The uncertainty gate fixes most of relaxation's success loss} (127 $\to$ 172 of 250 for Spec-VLA),
-        but cannot pay for a costly drafter. On our free draft it reaches \textbf{1.45$\times$}.
+  \item \textbf{The uncertainty gate removes relaxation's success loss} (Spec-VLA: 72.5\% $\to$ 75.3\% on all 40 tasks),
+        but cannot pay for a costly drafter. On our free draft it reaches \textbf{1.45$\times$} at 74.9\% (stock 73.8\%).
   \item \textbf{Limits:} one GPU type (A40; papers used RTX 4090s); timing on task 0 per suite.
         No simple per-episode warning sign (contact, confidence, drift) predicted failures.
 \end{itemize}

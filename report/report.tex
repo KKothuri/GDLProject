@@ -47,7 +47,7 @@ propose a drafter-free method: use the previous step's action tokens as the draf
 needs no training and no extra memory, keeps the success rate of exact decoding (75.3\% vs.\ 75.1\%), and is
 1.35$\times$ faster than stock OpenVLA on average, the fastest of all methods in every suite. Finally, we test
 the uncertainty-gated relaxed acceptance rule we originally proposed. It avoids most of the success loss of fixed
-relaxation and raises our method to 1.45$\times$, but it gives Spec-VLA almost no speed.
+relaxation and raises our method to 1.45$\times$ at 74.9\% success, but gives Spec-VLA almost no speed.
 \end{abstract}
 
 \textbf{Index Terms:} vision-language-action models, speculative decoding, inference latency, robot manipulation,
@@ -176,7 +176,7 @@ episode noise and the different eval harness, not from the method.
 \begin{table}[t]
 \caption{Speedup over stock OpenVLA \texttt{generate} on the same A40 (task 0 per suite, 5 episodes) and success rate
 over 500 episodes per suite. S/O/G/L = spatial/object/goal/long. $^\dagger$Uncertainty gate (Sec.~3.3; $c{=}0.9$
-for Spec-VLA, $0.7$ for ours), timed in a separate same-GPU job; success only on the 5 hard tasks (Table~\ref{tab:hard}).}
+for Spec-VLA, $0.7$ for ours), timed in a separate same-GPU job.}
 \label{tab:main}
 \centering\footnotesize\setlength{\tabcolsep}{2.5pt}
 \resizebox{\columnwidth}{!}{\begin{tabular}{lcccc}
@@ -221,16 +221,17 @@ median probability 0.95. Relaxed acceptance mostly overrides a \emph{confident} 
 
 This motivates the uncertainty gate (Eq.~\ref{eq:adaptive}), which turns relaxation off exactly where OpenVLA is
 confident. It works as intended for success: on the hard tasks, gated Spec-VLA keeps 161--172 of 250 against 127 for
-fixed $r{=}9$ (Table~\ref{tab:hard}). But the same logs show its limit: of the 164k tokens that $r{=}9$ accepts only
+fixed $r{=}9$ (Table~\ref{tab:hard}), and over all 40 tasks it reaches 75.3\% ($c{=}0.9$) against 72.5\% for $r{=}9$ and
+75.1\% exact. But the same logs show its limit: of the 164k tokens that $r{=}9$ accepts only
 because of relaxation, just 22\% occur where $\max p<0.7$ and 39\% where $\max p<0.9$. The gate keeps only about a
 third of the saved passes (3.8--3.9 per step vs.\ 4.1 exact and 3.1 at $r{=}9$), which is not enough to pay for
 Spec-VLA's drafter: gated Spec-VLA runs at 0.97--0.99$\times$ stock.
 
 With our draft there is no drafter cost, so the saved calls turn directly into time. The gate cuts calls from 4.46 to
 3.8--4.0 per step and raises the mean speedup from 1.35$\times$ to 1.45$\times$ ($c{=}0.7$) and 1.46$\times$
-($c{=}0.9$). The price is some success on the hard tasks (165 and 155 vs.\ 170 of 250), almost all of it on one
-long task (\texttt{libero\_10} task 9: 28 exact vs.\ 20 and 18 gated). With 50 episodes per task the $c{=}0.7$ loss
-is within noise; the $c{=}0.9$ loss is likely real. An earlier variant that gates by the ratio $p(d)/p(\hat a)$
+($c{=}0.9$). Over all 40 tasks, $c{=}0.7$ gives 74.9\% mean success against 75.3\% exact: it gains 0.4--1.8 points on spatial,
+object and goal and loses 4.8 on long (51.0 vs.\ 55.8, about 1.5 standard errors), mostly on \texttt{libero\_10} task 9
+(28 exact vs.\ 20 gated). On the hard tasks $c{=}0.9$ loses more (155 vs.\ 170 of 250), so we use $c{=}0.7$. An earlier variant that gates by the ratio $p(d)/p(\hat a)$
 instead of by $\max p$ behaved similarly (163--164 of 250, 4.0--4.3 calls). We also checked whether simple signals
 (gripper contact, model confidence, drift from the exact trajectory) separate failed from successful episodes; none
 did, so we found no stronger per-token warning sign to build a rule on.
@@ -265,7 +266,7 @@ from skipping the model. Robot actions are smooth enough that the previous actio
 verification of it gives 1.35$\times$ with no loss of success, no training and no extra memory, more than any trained
 drafter we tested. Relaxing acceptance only where the model is unsure (our original idea) avoids most of the damage
 of fixed relaxation; it cannot rescue a costly drafter, but on top of the free previous-action draft it reaches
-1.45$\times$ at a small success cost.
+1.45$\times$ with mean success within 0.4 points of exact decoding (74.9 vs.\ 75.3\%).
 
 \textbf{Limitations.} We used one GPU type (A40), while prior papers used RTX 4090s, so absolute speedups are not
 directly comparable. Latency was measured on task 0 of each suite (5 episodes, about 600--2{,}300 steps per method).

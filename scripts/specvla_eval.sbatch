@@ -15,7 +15,7 @@
 #SBATCH --mem=48G
 #SBATCH --time=03:55:00
 #SBATCH --array=0-39%8
-#SBATCH --exclude=kitt,ig-88,cyborg,sonny,spd-13,deebot,synapse,voltron,megazord,gundam
+#SBATCH --exclude=kitt,ig-88,cyborg,sonny,spd-13,deebot,synapse,voltron,megazord,gundam,conroy
 #SBATCH --output=logs/%x_%A_%a.out
 #SBATCH --error=logs/%x_%A_%a.out
 source ${SLURM_SUBMIT_DIR:-$PWD}/env.sh  # submit from the project root

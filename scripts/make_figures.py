@@ -102,17 +102,22 @@ if have_lat:
     for key, lab, x, y, _, _ in rows:
         if np.isnan(y):
             continue
-        ax.scatter(x, y, s=(140 if key == "ours" else 90) * (0.35 if REPORT else 1), color=C[key], edgecolor="white", linewidth=1 if REPORT else 2, zorder=3)
-        off, ha = {"ours": ((0, 12), "center"), "kerv_noKF": ((9, -16), "left")}.get(key, ((9, -4), "left"))
-        if REPORT and key == "spec":
-            off, ha = ((-7, -3), "right")
+        ax.scatter(x, y, s=(140 if key in ("ours", "ours_gate") else 90) * (0.35 if REPORT else 1), color=C[key], edgecolor="white", linewidth=1 if REPORT else 2, zorder=3)
+        short = {"ours": "Ours: reuse last action", "ours_gate": "Ours + gate", "spec_gate": "Spec-VLA + gate"}
+        off, ha = {"ours": ((0, 12), "center"), "ours_gate": ((4, -20), "left"), "spec_gate": ((0, 12), "center"),
+                   "spec": ((-9, -5), "right"), "hf": ((9, -8), "left"),
+                   "kerv_noKF": ((9, -16), "left")}.get(key, ((9, -4), "left"))
+        if REPORT:  # one-column figure: tighter label placement
+            short["ours"] = "Ours"
+            off, ha = {"spec": ((-7, -1), "right"), "hf": ((-7, -6), "right"), "spec_gate": ((0, 8), "center"),
+                       "ours": ((0, 8), "center"), "ours_gate": ((6, -2), "left")}.get(key, (off, ha))
         off = tuple(o * (0.6 if REPORT else 1) for o in off)
-        ax.annotate(lab, (x, y), xytext=off, textcoords="offset points", color=INK, ha=ha,
-                    fontsize=FS, fontweight="bold" if key == "ours" else "normal")
+        ax.annotate(short.get(key, lab), (x, y), xytext=off, textcoords="offset points", color=INK, ha=ha,
+                    fontsize=FS, fontweight="bold" if key in ("ours", "ours_gate") else "normal")
     ax.axvline(1, color=MUTED, lw=1, ls=(0, (3, 3)))
     ax.set_xlabel("Speedup vs stock OpenVLA (same A40)" if REPORT else "Speedup vs stock OpenVLA (same A40, higher is better)")
     ax.set_ylabel("LIBERO success, mean of 4 suites (%)")
-    ax.set_xlim(0.62 if REPORT else 0.8, max(r[2] for r in rows) + 0.35); ax.set_ylim(50, 78)
+    ax.set_xlim(0.62, max(r[2] for r in rows) + 0.3); ax.set_ylim(50, 78)
     save(fig, "speed_success")
 
 # 1b. same, but success on the 5 hard tasks (the only success numbers for the uncertainty-gated methods)
